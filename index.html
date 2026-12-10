@@ -1,0 +1,2651 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e40af" />
+  <meta name="description" content="재도전사관학교(주) 소상공인 AI 활용 역량 자가진단 웹앱 - 25개의 쉬운 질문으로 나의 AI 활용 수준과 맞춤형 처방전을 확인하세요." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="스마트한 사장님" />
+  <title>스마트한 사장님! AI 역량 자가진단 | 재도전사관학교(주)</title>
+
+  <!-- Google Fonts: Pretendard & Noto Sans KR Fallback -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- html2canvas for saving result image (Fixed Version) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+      word-break: keep-all;
+      line-height: 1.5;
+    }
+
+    body {
+      padding-top: var(--safe-top);
+      padding-bottom: calc(var(--safe-bottom) + 16px);
+    }
+
+    /* Smooth Screen Transition */
+    .screen {
+      display: none;
+      animation: fadeSlideIn 0.25s ease-out forwards;
+    }
+    .screen.active {
+      display: block;
+    }
+
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Respect Reduced Motion */
+    @media (prefers-reduced-motion: reduce) {
+      .screen, * {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+    body.reduce-motion .screen,
+    body.reduce-motion * {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+
+    /* Accessible Large Touch Targets (>= 56px) */
+    .btn-choice {
+      min-height: 60px;
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-choice:active {
+      transform: scale(0.985);
+    }
+
+    /* Confetti Canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* Print / PDF Styles */
+    @media print {
+      body {
+        background: #ffffff !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        break-inside: avoid;
+      }
+      #screen-result {
+        display: block !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-slate-50 text-slate-900">
+
+  <!-- Confetti Celebration Canvas -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Custom Toast Notification (No alert/confirm used) -->
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden max-w-[92vw] bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-xl text-base font-bold text-center"></div>
+
+  <!-- Custom Modal Dialog (Replaces confirm/alert) -->
+  <div id="modal-overlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      <h3 id="modal-title" class="text-2xl font-extrabold text-slate-900 mb-2">안내</h3>
+      <p id="modal-desc" class="text-lg text-slate-600 mb-6 leading-relaxed"></p>
+      <div id="modal-buttons" class="flex flex-col gap-3"></div>
+    </div>
+  </div>
+
+  <!-- Top Utility Header (Visible during Diagnosis & Result) -->
+  <header id="app-header" class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-3 no-print">
+    <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
+      <button type="button" id="btn-home" onclick="handleHomeButton()" class="min-h-[48px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-base flex items-center gap-1.5" aria-label="처음으로 이동">
+        <span>🏠</span>
+        <span>처음으로</span>
+      </button>
+
+      <div id="header-center-badge" class="text-center font-extrabold text-blue-800 text-base sm:text-lg truncate">
+        스마트한 사장님!
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button type="button" id="btn-sound-toggle" onclick="toggleSound()" class="min-h-[48px] px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold text-sm sm:text-base flex items-center gap-1" aria-label="효과음 켜기 또는 끄기">
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label">소리 켜짐</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Diagnosis Progress Bar (Only shown during quiz) -->
+    <div id="quiz-progress-container" class="max-w-2xl mx-auto mt-3 hidden">
+      <div class="flex items-center justify-between text-base font-bold mb-1.5">
+        <span class="text-blue-800" id="progress-question-text">1 / 25번 문항</span>
+        <span class="text-slate-600" id="progress-remaining-text">남은 질문 24개 (4%)</span>
+      </div>
+      <div class="w-full h-3.5 bg-slate-200 rounded-full overflow-hidden">
+        <div id="progress-bar-fill" class="h-full bg-blue-600 rounded-full transition-all duration-300" style="width: 4%;"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 w-full max-w-2xl mx-auto px-4 py-6 sm:py-8">
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 1: START SCREEN (첫 화면) -->
+    <!-- ========================================================= -->
+    <section id="screen-start" class="screen active">
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 sm:p-8 text-center">
+        <div class="inline-flex items-center gap-2 bg-blue-50 text-blue-800 font-bold px-4 py-2 rounded-full text-base mb-5 border border-blue-200">
+          <span>📋</span>
+          <span>소상공인 · 자영업자 · 예비창업자 맞춤</span>
+        </div>
+
+        <h1 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight mb-3 leading-tight">
+          스마트한 사장님!<br />
+          <span class="text-blue-700">AI 역량 자가진단</span>
+        </h1>
+
+        <p class="text-xl sm:text-2xl font-bold text-slate-700 mb-4">
+          나는 AI를 얼마나 잘 활용하고 있을까요?
+        </p>
+
+        <p class="text-lg text-slate-600 mb-6 leading-relaxed">
+          25개의 쉬운 질문에 답하면 나의 AI 활용 수준과<br class="hidden sm:inline" />
+          오늘 바로 쓸 수 있는 맞춤형 처방전을 확인할 수 있습니다.
+        </p>
+
+        <!-- 4 Key Benefits Grid -->
+        <div class="grid grid-cols-2 gap-3 mb-7 text-left">
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center gap-3">
+            <span class="text-2xl" aria-hidden="true">🎁</span>
+            <span class="text-lg font-bold text-slate-800">누구나 무료</span>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center gap-3">
+            <span class="text-2xl" aria-hidden="true">⏱️</span>
+            <span class="text-lg font-bold text-slate-800">약 3~5분 소요</span>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center gap-3">
+            <span class="text-2xl" aria-hidden="true">🔓</span>
+            <span class="text-lg font-bold text-slate-800">회원가입 없음</span>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center gap-3">
+            <span class="text-2xl" aria-hidden="true">💊</span>
+            <span class="text-lg font-bold text-slate-800">맞춤 처방전 제공</span>
+          </div>
+        </div>
+
+        <!-- Incomplete Session Resume Banner (Shown dynamically if unfinished quiz exists) -->
+        <div id="resume-box" class="hidden mb-6 bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 text-left">
+          <p class="text-lg font-extrabold text-amber-900 mb-1">
+            📌 이전에 진행하던 진단 기록이 있습니다!
+          </p>
+          <p id="resume-info-text" class="text-base text-amber-800 mb-4">
+            현재까지 답변한 내용부터 이어서 진행할 수 있습니다.
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button type="button" onclick="resumeDiagnosis()" class="min-h-[56px] w-full bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-lg rounded-2xl shadow-sm px-4 py-3">
+              ▶️ 이어서 진단하기
+            </button>
+            <button type="button" onclick="confirmNewDiagnosis()" class="min-h-[56px] w-full bg-white hover:bg-amber-100 text-amber-900 border-2 border-amber-400 font-bold text-lg rounded-2xl px-4 py-3">
+              🔄 새로 진단하기
+            </button>
+          </div>
+        </div>
+
+        <!-- Primary Start CTA Button -->
+        <button type="button" id="btn-start-main" onclick="startNewFlow()" class="min-h-[64px] w-full bg-blue-700 hover:bg-blue-800 active:scale-[0.99] text-white font-black text-2xl rounded-2xl shadow-lg shadow-blue-700/20 px-6 py-4 transition-all flex items-center justify-center gap-2">
+          <span>🚀 무료 진단 시작하기</span>
+        </button>
+
+        <!-- Secondary Action Buttons: Past History & PWA Install Guide -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+          <button type="button" onclick="openHistoryScreen()" class="min-h-[52px] w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-base rounded-2xl px-4 py-3 flex items-center justify-center gap-2">
+            <span>📊</span>
+            <span>이전 진단 결과 · 교육 전후 비교</span>
+          </button>
+          <button type="button" onclick="openPwaGuideModal()" class="min-h-[52px] w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold text-base rounded-2xl px-4 py-3 flex items-center justify-center gap-2">
+            <span>📲</span>
+            <span>스마트폰 홈 화면에 앱 추가</span>
+          </button>
+        </div>
+
+        <!-- Animation toggle subtle option -->
+        <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-center gap-4 text-sm text-slate-500">
+          <button type="button" onclick="toggleMotion()" id="btn-motion-toggle" class="underline hover:text-slate-800 py-1 px-2">
+            ✨ 축하 효과 켜짐
+          </button>
+          <span>|</span>
+          <span>모든 기록은 내 기기에만 안전하게 저장됩니다</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 2: BASIC INFO INPUT (기본 정보 입력 화면) -->
+    <!-- ========================================================= -->
+    <section id="screen-profile" class="screen">
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 sm:p-8">
+        <div class="mb-6">
+          <span class="inline-block bg-blue-100 text-blue-800 font-bold px-3.5 py-1.5 rounded-full text-sm mb-2">
+            진단 준비 (점수에 반영되지 않습니다)
+          </span>
+          <h2 class="text-2xl sm:text-3xl font-black text-slate-900">
+            사장님께 딱 맞는 처방전을 위해<br />간단한 정보를 선택해 주세요
+          </h2>
+        </div>
+
+        <!-- 0. 진단 구분 (교육 전/후 비교 지원) -->
+        <div class="mb-7">
+          <label class="block text-xl font-extrabold text-slate-900 mb-3">
+            0. 어떤 목적으로 진단하시나요?
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="group-diagType">
+            <button type="button" data-value="일반 진단" onclick="selectSingleOption('diagType', '일반 진단', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-blue-600 bg-blue-50 text-blue-900 font-extrabold text-lg text-center">
+              ✅ 일반 진단
+            </button>
+            <button type="button" data-value="교육 전 진단" onclick="selectSingleOption('diagType', '교육 전 진단', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg text-center">
+              📝 교육 전 진단
+            </button>
+            <button type="button" data-value="교육 후 진단" onclick="selectSingleOption('diagType', '교육 후 진단', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg text-center">
+              🎓 교육 후 진단
+            </button>
+          </div>
+        </div>
+
+        <!-- 1. 연령대 -->
+        <div class="mb-7">
+          <label class="block text-xl font-extrabold text-slate-900 mb-3">
+            1. 연령대를 선택해 주세요
+          </label>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5" id="group-age">
+            <button type="button" data-value="30대 이하" onclick="selectSingleOption('age', '30대 이하', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">30대 이하</button>
+            <button type="button" data-value="40대" onclick="selectSingleOption('age', '40대', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">40대</button>
+            <button type="button" data-value="50대" onclick="selectSingleOption('age', '50대', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">50대</button>
+            <button type="button" data-value="60대" onclick="selectSingleOption('age', '60대', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">60대</button>
+            <button type="button" data-value="70대 이상" onclick="selectSingleOption('age', '70대 이상', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">70대 이상</button>
+            <button type="button" data-value="응답하지 않음" onclick="selectSingleOption('age', '응답하지 않음', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">응답하지 않음</button>
+          </div>
+        </div>
+
+        <!-- 2. 업종 -->
+        <div class="mb-7">
+          <label class="block text-xl font-extrabold text-slate-900 mb-3">
+            2. 현재 운영 중이거나 준비 중인 업종은 무엇인가요?
+          </label>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5" id="group-industry">
+            <button type="button" data-value="음식점·카페" onclick="selectSingleOption('industry', '음식점·카페', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">🍽️ 음식점·카페</button>
+            <button type="button" data-value="도소매업" onclick="selectSingleOption('industry', '도소매업', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">🛍️ 도소매업</button>
+            <button type="button" data-value="서비스업" onclick="selectSingleOption('industry', '서비스업', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">💇 서비스업</button>
+            <button type="button" data-value="제조업" onclick="selectSingleOption('industry', '제조업', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">🏭 제조업</button>
+            <button type="button" data-value="교육·컨설팅" onclick="selectSingleOption('industry', '교육·컨설팅', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">📚 교육·컨설팅</button>
+            <button type="button" data-value="예비창업" onclick="selectSingleOption('industry', '예비창업', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">🌱 예비창업</button>
+            <button type="button" data-value="기타" onclick="selectSingleOption('industry', '기타', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">🏢 기타</button>
+          </div>
+        </div>
+
+        <!-- 3. 사용 중인 AI (복수 선택 허용, '사용하지 않음' 배타적 선택) -->
+        <div class="mb-7">
+          <label class="block text-xl font-extrabold text-slate-900 mb-1">
+            3. 현재 사용 중인 AI를 모두 선택해 주세요
+          </label>
+          <p class="text-base text-slate-500 mb-3">여러 개를 누르실 수 있습니다. 써본 적이 없으면 '사용하지 않음'을 눌러주세요.</p>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5" id="group-usedAi">
+            <button type="button" data-value="챗GPT" onclick="toggleAiOption('챗GPT')" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">챗GPT</button>
+            <button type="button" data-value="제미나이" onclick="toggleAiOption('제미나이')" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">제미나이</button>
+            <button type="button" data-value="클로드" onclick="toggleAiOption('클로드')" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">클로드</button>
+            <button type="button" data-value="기타 AI" onclick="toggleAiOption('기타 AI')" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">기타 AI</button>
+            <button type="button" data-value="사용하지 않음" onclick="toggleAiOption('사용하지 않음')" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg col-span-2 sm:col-span-2">사용하지 않음</button>
+          </div>
+        </div>
+
+        <!-- 4. AI를 가장 잘 활용하고 싶은 분야 -->
+        <div class="mb-8">
+          <label class="block text-xl font-extrabold text-slate-900 mb-3">
+            4. AI를 가장 잘 활용하고 싶은 분야는 무엇인가요?
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="group-goal">
+            <button type="button" data-value="홍보·광고" onclick="selectSingleOption('goal', '홍보·광고', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">📣 홍보·광고</button>
+            <button type="button" data-value="매출 향상" onclick="selectSingleOption('goal', '매출 향상', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">💰 매출 향상</button>
+            <button type="button" data-value="업무 시간 줄이기" onclick="selectSingleOption('goal', '업무 시간 줄이기', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">⏰ 업무 시간 줄이기</button>
+            <button type="button" data-value="정부지원사업 찾기" onclick="selectSingleOption('goal', '정부지원사업 찾기', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">🏛️ 정부지원사업 찾기</button>
+            <button type="button" data-value="가게 경영관리" onclick="selectSingleOption('goal', '가게 경영관리', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">📊 가게 경영관리</button>
+            <button type="button" data-value="AI 기초 배우기" onclick="selectSingleOption('goal', 'AI 기초 배우기', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">🎓 AI 기초 배우기</button>
+          </div>
+        </div>
+
+        <button type="button" onclick="submitProfileAndStartQuiz()" class="min-h-[64px] w-full bg-blue-700 hover:bg-blue-800 text-white font-black text-2xl rounded-2xl shadow-lg px-6 py-4 transition-all">
+          다음: 25개 질문 시작하기 👉
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 3: 25 QUESTIONS DIAGNOSIS (진단 화면) -->
+    <!-- ========================================================= -->
+    <section id="screen-quiz" class="screen">
+      <!-- Guidance Notice -->
+      <div class="bg-blue-50 border border-blue-200 rounded-2xl px-4 py-3 mb-4 text-blue-950 text-base font-bold flex items-center gap-2">
+        <span>💡</span>
+        <span>최근 3개월 동안 실제로 해본 경험과 현재 혼자 할 수 있는 능력을 기준으로 눌러주세요.</span>
+      </div>
+
+      <!-- Question Card -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 sm:p-8">
+        <!-- Domain Badge -->
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <span id="q-domain-badge" class="inline-flex items-center gap-1.5 bg-indigo-50 text-indigo-800 border border-indigo-200 font-extrabold px-3.5 py-1.5 rounded-full text-base">
+            영역 1. AI 기본 사용 능력
+          </span>
+          <span id="q-number-badge" class="text-slate-500 font-extrabold text-lg">
+            Q1 / 25
+          </span>
+        </div>
+
+        <!-- Question Title (24~30px recommended) -->
+        <h2 id="q-text" class="text-[25px] sm:text-[29px] font-black text-slate-900 leading-snug mb-4">
+          1. 챗GPT 같은 AI를 혼자 열고 사용할 수 있나요?
+        </h2>
+
+        <!-- Collapsible Easy Example -->
+        <div class="mb-6">
+          <button type="button" id="btn-toggle-example" onclick="toggleQuestionExample()" class="min-h-[48px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-base">
+            <span>🔍</span>
+            <span id="example-btn-label">쉬운 예시 보기</span>
+          </button>
+          <div id="q-example-box" class="hidden mt-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-slate-800 text-lg leading-relaxed">
+            <strong class="text-amber-900">예시:</strong> <span id="q-example-text"></span>
+          </div>
+        </div>
+
+        <!-- 5 Standardized Answer Choices (18~22px recommended, no score shown) -->
+        <div id="answer-options-container" class="flex flex-col gap-3" role="radiogroup" aria-labelledby="q-text">
+          <!-- Rendered dynamically by JS -->
+        </div>
+
+        <!-- Bottom Quiz Navigation (Previous Question) -->
+        <div class="mt-7 pt-5 border-t border-slate-100 flex items-center justify-between gap-3">
+          <button type="button" id="btn-prev-question" onclick="goToPrevQuestion()" class="min-h-[52px] px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:pointer-events-none text-slate-800 font-bold text-lg flex items-center gap-2">
+            <span>⬅️</span>
+            <span>이전 질문</span>
+          </button>
+
+          <span class="text-sm sm:text-base text-slate-500 font-medium text-right">
+            답변을 누르면 자동으로<br class="sm:hidden" /> 다음 질문으로 넘어갑니다
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 4: DIAGNOSIS RESULT & PRESCRIPTION (진단 결과 화면) -->
+    <!-- ========================================================= -->
+    <section id="screen-result" class="screen">
+      <!-- Capture Target Container for Image Export -->
+      <div id="result-capture-area" class="bg-slate-50 pb-2">
+
+        <!-- 1. Total Score & Level Hero Card -->
+        <div id="result-hero-card" class="print-card bg-white rounded-3xl shadow-sm border-2 border-blue-200 p-6 sm:p-8 mb-6 text-center relative overflow-hidden">
+          <div class="inline-flex items-center gap-2 bg-slate-100 text-slate-700 font-bold px-4 py-1.5 rounded-full text-sm mb-4">
+            <span id="res-meta-info">일반 진단 · 음식점·카페 · 50대</span>
+          </div>
+
+          <!-- Character Badge -->
+          <div id="res-badge-box" class="mx-auto w-24 h-24 rounded-full bg-blue-50 border-4 border-blue-300 flex items-center justify-center text-5xl mb-3 shadow-inner">
+            🌱
+          </div>
+
+          <div id="res-level-tag" class="inline-block bg-blue-700 text-white font-black text-base px-4 py-1 rounded-full mb-2">
+            LEVEL 1
+          </div>
+
+          <h2 id="res-level-title" class="text-3xl sm:text-4xl font-black text-slate-900 mb-3">
+            AI 새싹 사장님
+          </h2>
+
+          <!-- 2. Circular Score Graph (SVG) -->
+          <div class="my-5 flex flex-col items-center justify-center">
+            <div class="relative w-44 h-44 flex items-center justify-center">
+              <svg class="w-full h-full -rotate-90" viewBox="0 0 140 140" aria-hidden="true">
+                <circle cx="70" cy="70" r="58" fill="none" stroke="#e2e8f0" stroke-width="14"></circle>
+                <circle id="res-circle-progress" cx="70" cy="70" r="58" fill="none" stroke="#1d4ed8" stroke-width="14" stroke-linecap="round" stroke-dasharray="364.42" stroke-dashoffset="364.42"></circle>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span class="text-sm font-bold text-slate-500">종합 점수</span>
+                <div>
+                  <span id="res-total-score" class="text-4xl font-black text-slate-900">0</span>
+                  <span class="text-xl font-bold text-slate-500">/100점</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p id="res-encouragement" class="text-lg sm:text-xl font-bold text-slate-700 bg-slate-50 rounded-2xl p-4 border border-slate-200 leading-relaxed">
+            격려 메시지가 표시됩니다.
+          </p>
+
+          <p class="mt-4 text-xs text-slate-500">
+            ※ 본 등급은 재도전사관학교(주)의 자체 자가진단 기준이며, 국가 공인 자격이나 공식 인증이 아닙니다.
+          </p>
+        </div>
+
+        <!-- Before/After Education Comparison Card (Automatically shown if previous record exists) -->
+        <div id="res-comparison-card" class="print-card hidden bg-gradient-to-br from-emerald-50 to-teal-50 rounded-3xl shadow-sm border-2 border-emerald-300 p-6 sm:p-8 mb-6">
+          <div class="flex items-center justify-between flex-wrap gap-2 mb-4">
+            <h3 class="text-2xl font-black text-emerald-950 flex items-center gap-2">
+              <span>📈</span>
+              <span>이전 진단 대비 성장 비교</span>
+            </h3>
+            <span id="comp-prev-date" class="text-sm font-bold text-emerald-800 bg-white px-3 py-1 rounded-full border border-emerald-200"></span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3 text-center mb-5">
+            <div class="bg-white rounded-2xl p-3.5 border border-emerald-200">
+              <div class="text-sm font-bold text-slate-500">이전 총점</div>
+              <div id="comp-prev-score" class="text-2xl font-black text-slate-700 mt-1">0점</div>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 border border-emerald-200">
+              <div class="text-sm font-bold text-slate-500">현재 총점</div>
+              <div id="comp-curr-score" class="text-2xl font-black text-blue-700 mt-1">0점</div>
+            </div>
+            <div class="bg-emerald-600 text-white rounded-2xl p-3.5 shadow-xs">
+              <div class="text-sm font-bold text-emerald-100">점수 변화</div>
+              <div id="comp-diff-score" class="text-2xl font-black mt-1">+0점</div>
+            </div>
+          </div>
+
+          <div id="comp-domain-changes" class="space-y-2 mb-4 bg-white/80 rounded-2xl p-4 border border-emerald-200"></div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-base">
+            <div class="bg-white rounded-2xl p-4 border border-emerald-200">
+              <span class="font-extrabold text-emerald-800 block mb-1">🏆 가장 많이 성장한 영역</span>
+              <span id="comp-most-improved" class="font-bold text-slate-900"></span>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-emerald-200">
+              <span class="font-extrabold text-amber-800 block mb-1">🎯 앞으로 집중할 영역</span>
+              <span id="comp-focus-next" class="font-bold text-slate-900"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3, 4, 5. 5개 영역별 점수 + 오각형 레이더 차트 + 영역별 막대그래프 -->
+        <div class="print-card bg-white rounded-3xl shadow-sm border border-slate-200 p-6 sm:p-8 mb-6">
+          <h3 class="text-2xl font-black text-slate-900 mb-2 flex items-center gap-2">
+            <span>📊</span>
+            <span>5대 영역별 AI 역량 분석</span>
+          </h3>
+          <p class="text-base text-slate-600 mb-6">각 영역은 20점 만점 기준입니다.</p>
+
+          <!-- 4. Pentagon Radar Chart (SVG) -->
+          <div class="w-full flex justify-center mb-6">
+            <svg id="radar-chart-svg" viewBox="0 0 360 310" class="w-full max-w-[360px] h-auto" role="img" aria-label="5개 영역 오각형 레이더 차트"></svg>
+          </div>
+
+          <!-- 3 & 5. Area Scores & Bar Graph -->
+          <div id="domain-bars-container" class="space-y-4">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- 6, 7, 8. 가장 잘하는 영역 / 가장 먼저 개선할 영역 / 강점과 부족한 점 -->
+        <div class="print-card bg-white rounded-3xl shadow-sm border border-slate-200 p-6 sm:p-8 mb-6">
+          <h3 class="text-2xl font-black text-slate-900 mb-5 flex items-center gap-2">
+            <span>🧭</span>
+            <span>사장님 핵심 진단 요약</span>
+          </h3>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+            <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-5">
+              <div class="text-sm font-extrabold text-blue-800 mb-1">👍 가장 잘하는 영역</div>
+              <div id="res-best-domain" class="text-xl font-black text-slate-900 mb-1">영역명</div>
+              <div id="res-best-score" class="text-base font-bold text-blue-700">0점 / 20점</div>
+            </div>
+
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5">
+              <div class="text-sm font-extrabold text-amber-900 mb-1">🎯 가장 먼저 개선할 영역</div>
+              <div id="res-worst-domain" class="text-xl font-black text-slate-900 mb-1">영역명</div>
+              <div id="res-worst-score" class="text-base font-bold text-amber-800">0점 / 20점</div>
+            </div>
+          </div>
+
+          <!-- Safety Alert Box (Triggered if Q5 privacy or Q10 fact-check is low <= 2) -->
+          <div id="res-safety-warning" class="hidden mb-5 bg-rose-50 border-2 border-rose-300 rounded-2xl p-5">
+            <h4 class="text-lg font-black text-rose-900 mb-2 flex items-center gap-2">
+              <span>🛡️</span>
+              <span>안전한 AI 활용 필수 안내 (개인정보 보호 및 사실 확인)</span>
+            </h4>
+            <p id="res-safety-text" class="text-base text-rose-950 leading-relaxed"></p>
+          </div>
+
+          <div class="space-y-4">
+            <div class="bg-slate-50 rounded-2xl p-5 border border-slate-200">
+              <h4 class="text-lg font-extrabold text-slate-900 mb-2">✨ 나의 강점 분석</h4>
+              <p id="res-strength-desc" class="text-lg text-slate-700 leading-relaxed"></p>
+            </div>
+            <div class="bg-slate-50 rounded-2xl p-5 border border-slate-200">
+              <h4 class="text-lg font-extrabold text-slate-900 mb-2">🔧 보완하면 매출과 시간이 달라지는 점</h4>
+              <p id="res-weakness-desc" class="text-lg text-slate-700 leading-relaxed"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 9 & 10. 맞춤형 AI 역량 향상 처방전 & 오늘 바로 실천할 과제 3가지 -->
+        <div class="print-card bg-white rounded-3xl shadow-sm border-2 border-indigo-200 p-6 sm:p-8 mb-6">
+          <div class="inline-block bg-indigo-100 text-indigo-900 font-extrabold px-3.5 py-1 rounded-full text-sm mb-2">
+            맞춤형 AI 역량 향상 처방전
+          </div>
+          <h3 class="text-2xl sm:text-3xl font-black text-slate-900 mb-2">
+            💊 오늘 바로 실천할 수 있는 과제 3가지
+          </h3>
+          <p id="res-prescription-intro" class="text-lg text-slate-600 mb-6">
+            사장님의 업종과 취약 영역에 맞춰 바로 따라 하실 수 있도록 구성했습니다.
+          </p>
+
+          <div id="res-tasks-container" class="space-y-6">
+            <!-- 3 Detailed Actionable Tasks rendered dynamically -->
+          </div>
+        </div>
+
+        <!-- 11 & 12. 7일 실천 계획 & 30일 성장 계획 -->
+        <div class="print-card bg-white rounded-3xl shadow-sm border border-slate-200 p-6 sm:p-8 mb-6">
+          <h3 class="text-2xl font-black text-slate-900 mb-5 flex items-center gap-2">
+            <span>🗓️</span>
+            <span>단계별 AI 성장 로드맵</span>
+          </h3>
+
+          <div class="mb-6">
+            <h4 class="text-xl font-extrabold text-blue-800 mb-3">📌 7일 실천 계획 (작심삼일 탈출!)</h4>
+            <div id="res-plan-7days" class="space-y-2.5"></div>
+          </div>
+
+          <div>
+            <h4 class="text-xl font-extrabold text-emerald-800 mb-3">🚀 30일 성장 계획 (우리 가게 AI 정착)</h4>
+            <div id="res-plan-30days" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- 13 & 14. 추천 교육 내용 & 재도전사관학교 상담 안내 -->
+        <div class="print-card bg-gradient-to-br from-blue-900 to-slate-900 text-white rounded-3xl shadow-md p-6 sm:p-8 mb-2">
+          <div class="inline-block bg-blue-500/30 border border-blue-400/40 text-blue-100 font-bold px-3.5 py-1 rounded-full text-sm mb-3">
+            맞춤 교육 및 전문가 1:1 안내
+          </div>
+          <h3 class="text-2xl sm:text-3xl font-black mb-4">
+            🎓 사장님께 추천하는 AI 교육 과정
+          </h3>
+
+          <div id="res-recommended-courses" class="space-y-3 mb-6"></div>
+
+          <div class="bg-white/10 border border-white/20 rounded-2xl p-5">
+            <h4 class="text-xl font-extrabold text-amber-300 mb-2">
+              🤝 혼자 하기 어려우신가요? 재도전사관학교(주)가 함께합니다!
+            </h4>
+            <p class="text-base text-slate-200 leading-relaxed mb-4">
+              진단 결과를 바탕으로 우리 가게 업종에 딱 맞는 실습 교육과 정부지원사업 연계 상담을 안내받으실 수 있습니다.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 no-print">
+              <a href="tel:055-584-4050" class="min-h-[54px] bg-white text-slate-900 hover:bg-slate-100 font-black text-lg rounded-2xl px-4 py-3 flex items-center justify-center gap-2">
+                <span>📞</span>
+                <span>전화 상담 055-584-4050</span>
+              </a>
+              <a href="https://open.kakao.com/o/s9UyXaWi" target="_blank" rel="noopener noreferrer" class="min-h-[54px] bg-amber-400 text-slate-950 hover:bg-amber-300 font-black text-lg rounded-2xl px-4 py-3 flex items-center justify-center gap-2">
+                <span>💬</span>
+                <span>카카오톡 온라인 상담</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Result Save, Share & Navigation Action Buttons (Not captured in image) -->
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 mt-6 no-print">
+        <h3 class="text-xl font-black text-slate-900 mb-4 text-center">
+          📥 진단 결과 보관 및 공유하기
+        </h3>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+          <button type="button" onclick="saveResultAsImage()" class="min-h-[56px] bg-blue-700 hover:bg-blue-800 text-white font-extrabold text-lg rounded-2xl px-4 py-3 flex items-center justify-center gap-2">
+            <span>🖼️</span>
+            <span>결과 이미지 저장</span>
+          </button>
+
+          <button type="button" onclick="printOrSavePdf()" class="min-h-[56px] bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-lg rounded-2xl px-4 py-3 flex items-center justify-center gap-2">
+            <span>📄</span>
+            <span>PDF 저장 / 인쇄</span>
+          </button>
+
+          <button type="button" onclick="copyResultText()" class="min-h-[56px] bg-slate-100 hover:bg-slate-200 text-slate-900 font-extrabold text-lg rounded-2xl px-4 py-3 flex items-center justify-center gap-2">
+            <span>📋</span>
+            <span>결과 텍스트 복사</span>
+          </button>
+
+          <button type="button" onclick="shareResult()" class="min-h-[56px] bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-lg rounded-2xl px-4 py-3 flex items-center justify-center gap-2">
+            <span>📤</span>
+            <span>카카오톡·다른 앱 공유</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 border-t border-slate-100">
+          <button type="button" onclick="confirmNewDiagnosis()" class="min-h-[52px] bg-white border-2 border-slate-300 hover:bg-slate-50 text-slate-800 font-bold text-lg rounded-2xl px-4 py-3">
+            🔄 다시 진단하기
+          </button>
+          <button type="button" onclick="goHomeDirect()" class="min-h-[52px] bg-white border-2 border-slate-300 hover:bg-slate-50 text-slate-800 font-bold text-lg rounded-2xl px-4 py-3">
+            🏠 처음으로 돌아가기
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SCREEN 5: HISTORY & BEFORE/AFTER COMPARISON (이전 기록 비교) -->
+    <!-- ========================================================= -->
+    <section id="screen-history" class="screen">
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-6 sm:p-8">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-2xl sm:text-3xl font-black text-slate-900">
+            📊 내 진단 기록 및 교육 전후 비교
+          </h2>
+        </div>
+
+        <div class="bg-slate-100 rounded-2xl p-4 text-sm sm:text-base text-slate-700 mb-6">
+          ℹ️ 개인정보 보호를 위해 별도의 서버를 사용하지 않으므로, <strong>현재 사용 중인 스마트폰·PC 브라우저에만 기록이 저장</strong>됩니다. 다른 기기와는 자동으로 동기화되지 않습니다.
+        </div>
+
+        <!-- Comparison Selector Box -->
+        <div id="history-compare-box" class="hidden bg-blue-50 border-2 border-blue-200 rounded-2xl p-5 mb-6">
+          <h3 class="text-xl font-black text-blue-950 mb-3">⚖️ 두 기록 직접 비교하기</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+            <div>
+              <label for="select-prev-record" class="block text-sm font-bold text-slate-700 mb-1">이전 기록 (예: 교육 전)</label>
+              <select id="select-prev-record" class="w-full min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-base font-bold"></select>
+            </div>
+            <div>
+              <label for="select-curr-record" class="block text-sm font-bold text-slate-700 mb-1">최근 기록 (예: 교육 후)</label>
+              <select id="select-curr-record" class="w-full min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-base font-bold"></select>
+            </div>
+          </div>
+          <button type="button" onclick="runCustomComparison()" class="min-h-[52px] w-full bg-blue-700 hover:bg-blue-800 text-white font-extrabold text-lg rounded-2xl px-4 py-3">
+            📈 선택한 두 기록 비교 결과 보기
+          </button>
+          <div id="custom-comparison-output" class="mt-5 hidden"></div>
+        </div>
+
+        <!-- Saved Records List -->
+        <div id="history-list-container" class="space-y-4 mb-6"></div>
+
+        <div class="flex flex-col sm:flex-row gap-3">
+          <button type="button" onclick="goHomeDirect()" class="min-h-[54px] flex-1 bg-slate-800 hover:bg-slate-900 text-white font-bold text-lg rounded-2xl px-5 py-3">
+            🏠 첫 화면으로 돌아가기
+          </button>
+          <button type="button" id="btn-clear-history" onclick="confirmClearAllHistory()" class="min-h-[54px] bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-base rounded-2xl px-5 py-3">
+            🗑️ 모든 기록 삭제
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Global Footer (Operating Organization Info on Every Screen) -->
+  <footer class="w-full max-w-2xl mx-auto px-4 pt-4 pb-6 text-center text-slate-600 border-t border-slate-200/80 mt-6 no-print">
+    <p class="font-extrabold text-slate-800 text-base sm:text-lg mb-1">
+      재도전사관학교(주)
+    </p>
+    <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-base">
+      <a href="tel:055-584-4050" class="inline-flex items-center gap-1 font-bold text-blue-800 hover:underline py-1">
+        <span>📞 대표전화: 055-584-4050</span>
+      </a>
+      <span class="text-slate-300">|</span>
+      <a href="https://open.kakao.com/o/s9UyXaWi" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-bold text-amber-800 hover:underline py-1">
+        <span>💬 온라인 상담 바로가기</span>
+      </a>
+    </div>
+    <p class="text-xs text-slate-400 mt-2">
+      © 재도전사관학교(주). 소상공인 AI 활용 역량 자가진단 시스템
+    </p>
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT: DATA, AUDIO, ENGINE, CHARTS, PWA, STORAGE -->
+  <!-- ========================================================= -->
+  <script>
+    "use strict";
+
+    /* -----------------------------------------------------------
+       1. QUESTIONS & DOMAIN DATA (25 Questions across 5 Domains)
+    ----------------------------------------------------------- */
+    const DOMAINS = [
+      { id: 1, shortName: "AI 기본 사용", name: "영역 1. AI 기본 사용 능력", icon: "📱" },
+      { id: 2, shortName: "AI 질문 능력", name: "영역 2. AI에게 질문하는 능력", icon: "💬" },
+      { id: 3, shortName: "AI 홍보·마케팅", name: "영역 3. AI 홍보·마케팅 능력", icon: "📣" },
+      { id: 4, shortName: "AI 가게 경영", name: "영역 4. AI 가게 경영 능력", icon: "📊" },
+      { id: 5, shortName: "업무 자동화·성과", name: "영역 5. AI 업무 자동화 및 성과 창출 능력", icon: "⚡" }
+    ];
+
+    const QUESTIONS = [
+      // 영역 1. AI 기본 사용 능력
+      {
+        id: 1, domainId: 1,
+        text: "1. 챗GPT 같은 AI를 혼자 열고 사용할 수 있나요?",
+        example: "스마트폰 앱이나 인터넷 창에서 챗GPT, 제미나이 등을 직접 켜고 대화 화면에 들어갈 수 있습니다."
+      },
+      {
+        id: 2, domainId: 1,
+        text: "2. AI에게 글을 입력해서 질문할 수 있나요?",
+        example: "“오늘 비가 오는데 손님들에게 보낼 인사말 써줘”처럼 글자를 입력하고 전송 버튼을 눌러 답변을 받아봅니다."
+      },
+      {
+        id: 3, domainId: 1,
+        text: "3. AI에게 음성으로 질문할 수 있나요?",
+        example: "글자를 치기 번거로울 때 마이크 버튼을 누르고 말로 질문하거나 대화를 나눌 수 있습니다."
+      },
+      {
+        id: 4, domainId: 1,
+        text: "4. 내가 하고 싶은 일에 맞는 AI를 고를 수 있나요?",
+        example: "글쓰기는 챗GPT·클로드, 그림 그리기는 이미지 AI, 검색은 제미나이처럼 용도에 맞게 골라 씁니다."
+      },
+      {
+        id: 5, domainId: 1,
+        text: "5. AI에 올리면 안 되는 개인정보를 구분할 수 있나요?",
+        example: "손님의 전화번호, 주민등록번호, 계좌번호, 가게 비밀번호 같은 중요한 정보는 입력하지 않고 가려서 올립니다."
+      },
+
+      // 영역 2. AI에게 질문하는 능력
+      {
+        id: 6, domainId: 2,
+        text: "6. AI에게 내가 원하는 것을 자세히 설명할 수 있나요?",
+        example: "단순히 “홍보글 써줘”가 아니라 “40대 주부 손님이 좋아할 친절한 말투로 3줄 홍보글을 써줘”라고 구체적으로 말합니다."
+      },
+      {
+        id: 7, domainId: 2,
+        text: "7. AI의 답변이 마음에 들지 않을 때 다시 만들어 달라고 할 수 있나요?",
+        example: "“조금 더 짧고 쉽게 고쳐줘” 또는 “너무 딱딱하니 부드럽게 다시 써줘”라고 추가 요청을 합니다."
+      },
+      {
+        id: 8, domainId: 2,
+        text: "8. 우리 가게의 정보를 AI에게 알려주고 맞춤형 답변을 받을 수 있나요?",
+        example: "우리 가게의 위치, 대표 메뉴, 가격, 영업시간을 알려준 뒤 우리 가게만의 안내문을 만들게 합니다."
+      },
+      {
+        id: 9, domainId: 2,
+        text: "9. 사진이나 문서를 AI에게 보내서 도움을 받을 수 있나요?",
+        example: "메뉴판 사진이나 거래명세서, 공고문 파일을 AI에 올리고 내용을 정리하거나 고칠 점을 물어봅니다."
+      },
+      {
+        id: 10, domainId: 2,
+        text: "10. AI가 알려준 내용이 맞는지 확인할 수 있나요?",
+        example: "AI가 알려준 지원금 날짜나 법규, 숫자 정보가 틀릴 수 있음을 알고 공식 홈페이지나 검색으로 한 번 더 확인합니다."
+      },
+
+      // 영역 3. AI 홍보·마케팅 능력
+      {
+        id: 11, domainId: 3,
+        text: "11. AI로 우리 가게를 소개하는 글을 만들 수 있나요?",
+        example: "네이버 플레이스, 배달앱, 당근마켓 비즈프로필에 올릴 우리 가게 소개 문구를 AI로 작성합니다."
+      },
+      {
+        id: 12, domainId: 3,
+        text: "12. AI로 블로그나 SNS에 올릴 글을 만들 수 있나요?",
+        example: "인스타그램, 네이버 블로그, 카카오톡 채널에 올릴 신메뉴 소식이나 이벤트 글을 AI로 만듭니다."
+      },
+      {
+        id: 13, domainId: 3,
+        text: "13. AI로 홍보 사진이나 포스터를 만들 수 있나요?",
+        example: "할인 행사 안내문, 신메뉴 포스터, 배너 이미지를 AI 그림 도구나 디자인 AI(캔바·미리캔버스 등)로 만듭니다."
+      },
+      {
+        id: 14, domainId: 3,
+        text: "14. AI로 짧은 홍보 동영상을 만들 수 있나요?",
+        example: "가게 사진 몇 장을 넣어 인스타그램 릴스, 유튜브 쇼츠용 짧은 홍보 영상을 AI 기능으로 제작합니다."
+      },
+      {
+        id: 15, domainId: 3,
+        text: "15. AI로 고객 후기를 살펴보고 개선할 점을 찾을 수 있나요?",
+        example: "손님들이 남긴 영수증 리뷰나 배달 후기를 AI에 모아 넣고 “손님들이 칭찬한 점과 아쉬워한 점을 정리해 줘”라고 분석합니다."
+      },
+
+      // 영역 4. AI 가게 경영 능력
+      {
+        id: 16, domainId: 4,
+        text: "16. AI로 우리 가게의 좋은 점과 부족한 점을 알아볼 수 있나요?",
+        example: "우리 가게의 메뉴, 가격, 서비스 특징을 입력하고 강점과 보완할 점을 객관적으로 진단받습니다."
+      },
+      {
+        id: 17, domainId: 4,
+        text: "17. AI로 다른 가게와 우리 가게를 비교할 수 있나요?",
+        example: "주변 인기 매장이나 경쟁 업체의 특징을 입력하고 우리 가게만의 차별화 아이디어를 물어봅니다."
+      },
+      {
+        id: 18, domainId: 4,
+        text: "18. AI로 매출과 지출을 살펴볼 수 있나요?",
+        example: "월별 매출이나 재료비·인건비 내역을 정리해 AI에게 어떤 비용이 많이 나가는지, 이익을 남기려면 어떻게 해야 할지 물어봅니다."
+      },
+      {
+        id: 19, domainId: 4,
+        text: "19. AI로 나에게 맞는 정부지원사업을 찾을 수 있나요?",
+        example: "우리 지역, 업종, 창업 연차를 알려주고 소상공인 정책자금이나 지원금 사업 신청 요령을 정리해 달라고 합니다."
+      },
+      {
+        id: 20, domainId: 4,
+        text: "20. AI로 매출을 높일 수 있는 방법과 실천 계획을 만들 수 있나요?",
+        example: "비수기 매출 올리기, 단골손님 재방문 이벤트 같은 아이디어를 얻고 주간 실행 계획을 세웁니다."
+      },
+
+      // 영역 5. AI 업무 자동화 및 성과 창출 능력
+      {
+        id: 21, domainId: 5,
+        text: "21. AI를 이용해 자주 하는 일을 더 빠르게 처리할 수 있나요?",
+        example: "자주 오는 손님 문의 답변, 리뷰 답글 달기, 안내 문자 작성 같은 반복 업무를 AI로 몇 초 만에 끝냅니다."
+      },
+      {
+        id: 22, domainId: 5,
+        text: "22. AI가 나와 우리 가게에 맞게 답하도록 설정할 수 있나요?",
+        example: "챗GPT의 맞춤형 설정이나 나만의 AI(GPTs·Gem)를 만들어 매번 가게 설명을 다시 쓰지 않고 바로 답을 얻습니다."
+      },
+      {
+        id: 23, domainId: 5,
+        text: "23. AI에게 정해진 시간마다 반복해서 일을 하도록 설정할 수 있나요?",
+        example: "예약 기능이나 자동화 도구를 연결해 매일 아침 오늘의 할 일이나 업계 소식, 홍보 문구를 자동으로 받아봅니다."
+      },
+      {
+        id: 24, domainId: 5,
+        text: "24. AI로 만든 결과물을 실제 가게 운영에 사용할 수 있나요?",
+        example: "AI로 만든 홍보글, 안내문, 메뉴 설명, 이벤트 기획안을 실제 매장과 온라인 채널에 적용해 운영하고 있습니다."
+      },
+      {
+        id: 25, domainId: 5,
+        text: "25. AI를 사용하기 전보다 시간이나 비용이 얼마나 줄었는지 확인할 수 있나요?",
+        example: "예전에는 1시간 걸리던 글쓰기·디자인 작업을 AI로 10분 만에 끝내거나 외주 비용을 아낀 효과를 체감하고 있습니다."
+      }
+    ];
+
+    const ANSWER_CHOICES = [
+      { score: 0, emoji: "😅", label: "아직 해본 적 없어요" },
+      { score: 1, emoji: "🤔", label: "해봤지만 잘 모르겠어요" },
+      { score: 2, emoji: "🙂", label: "도움을 받으면 할 수 있어요" },
+      { score: 3, emoji: "😊", label: "혼자서 할 수 있어요" },
+      { score: 4, emoji: "😎", label: "익숙하게 잘할 수 있어요" }
+    ];
+
+    const LEVELS = [
+      {
+        min: 0, max: 20, level: "LEVEL 1", title: "AI 새싹 사장님", badge: "🌱",
+        color: "#15803d", bgLight: "#f0fdf4", border: "#86efac",
+        message: "지금 시작하신 것만으로도 이미 절반은 성공하셨습니다! AI는 어려운 기술이 아니라 사장님의 든든한 일꾼입니다. 오늘 딱 한 가지만 가볍게 따라 해보세요."
+      },
+      {
+        min: 21, max: 40, level: "LEVEL 2", title: "AI 성장 사장님", badge: "🌿",
+        color: "#0369a1", bgLight: "#f0f9ff", border: "#7dd3fc",
+        message: "AI의 첫걸음을 이미 떼셨군요! 기본적인 사용법을 알고 계시니, 이제 우리 가게 홍보와 손님 응대에 조금씩 적용하시면 업무 시간이 눈에 띄게 줄어듭니다."
+      },
+      {
+        min: 41, max: 60, level: "LEVEL 3", title: "AI 실무 사장님", badge: "🌳",
+        color: "#1d4ed8", bgLight: "#eff6ff", border: "#93c5fd",
+        message: "AI를 실제 가게 일에 활용하고 계신 실속파 사장님이십니다! 질문하는 요령과 가게 맞춤 설정만 조금 더 익히시면 매출 향상까지 연결할 수 있습니다."
+      },
+      {
+        min: 61, max: 80, level: "LEVEL 4", title: "AI 스마트 사장님", badge: "🚀",
+        color: "#6d28d9", bgLight: "#f5f3ff", border: "#c4b5fd",
+        message: "상위권의 뛰어난 AI 활용 역량을 갖추셨습니다! 홍보와 경영 분석에 AI를 능숙하게 쓰고 계시니, 반복 업무 자동화까지 연결해 사장님만의 시간을 더 확보해 보세요."
+      },
+      {
+        min: 81, max: 100, level: "LEVEL 5", title: "AI 혁신 사장님", badge: "👑",
+        color: "#b45309", bgLight: "#fffbeb", border: "#fcd34d",
+        message: "대한민국 소상공인 AI 활용의 선두주자이십니다! AI를 경영의 핵심 도구로 완벽히 다루고 계십니다. 최신 자동화 기능과 데이터 분석으로 사업 확장에 도전해 보세요."
+      }
+    ];
+
+    /* -----------------------------------------------------------
+       2. APPLICATION STATE & LOCALSTORAGE KEYS
+    ----------------------------------------------------------- */
+    const STORAGE_KEYS = {
+      CURRENT_SESSION: "jaedojeon_ai_diag_current_v1",
+      HISTORY_LIST: "jaedojeon_ai_diag_history_v1",
+      SETTINGS: "jaedojeon_ai_diag_settings_v1"
+    };
+
+    let appState = {
+      profile: {
+        diagType: "일반 진단",
+        age: "",
+        industry: "",
+        usedAi: [],
+        goal: ""
+      },
+      currentIndex: 0,
+      answers: new Array(25).fill(null),
+      isTransitioning: false,
+      lastViewedResult: null
+    };
+
+    let appSettings = {
+      soundEnabled: true,
+      reduceMotion: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    };
+
+    /* -----------------------------------------------------------
+       3. WEB AUDIO API SOUND ENGINE (No external audio files)
+    ----------------------------------------------------------- */
+    let audioCtx = null;
+
+    function initAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playTone(notes, duration = 0.12, type = "sine", volume = 0.14) {
+      if (!appSettings.soundEnabled) return;
+      try {
+        initAudioContext();
+        if (!audioCtx) return;
+
+        const now = audioCtx.currentTime;
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now + idx * (duration * 0.85));
+
+          gain.gain.setValueAtTime(0.001, now + idx * (duration * 0.85));
+          gain.gain.exponentialRampToValueAtTime(volume, now + idx * (duration * 0.85) + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * (duration * 0.85) + duration);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          osc.start(now + idx * (duration * 0.85));
+          osc.stop(now + idx * (duration * 0.85) + duration + 0.02);
+        });
+      } catch (e) {
+        // Ignore audio blocks gracefully
+      }
+    }
+
+    function playSoundEffect(kind) {
+      if (!appSettings.soundEnabled) return;
+      switch (kind) {
+        case "start":
+          playTone([523.25, 659.25, 783.99], 0.13, "triangle", 0.15); // C5 - E5 - G5
+          break;
+        case "tap":
+          playTone([587.33], 0.08, "sine", 0.11); // Gentle D5 click
+          break;
+        case "domain":
+          playTone([523.25, 659.25, 783.99, 1046.5], 0.11, "triangle", 0.14); // Section milestone
+          break;
+        case "complete":
+          playTone([523.25, 659.25, 783.99, 1046.5, 1318.5], 0.15, "triangle", 0.16); // Fanfare
+          break;
+      }
+    }
+
+    function toggleSound() {
+      initAudioContext();
+      appSettings.soundEnabled = !appSettings.soundEnabled;
+      saveSettings();
+      updateSettingsUI();
+      if (appSettings.soundEnabled) {
+        playSoundEffect("tap");
+        showToast("🔊 효과음이 켜졌습니다.");
+      } else {
+        showToast("🔇 효과음이 꺼졌습니다.");
+      }
+    }
+
+    function toggleMotion() {
+      appSettings.reduceMotion = !appSettings.reduceMotion;
+      saveSettings();
+      updateSettingsUI();
+      showToast(appSettings.reduceMotion ? "축하 애니메이션을 껐습니다." : "✨ 축하 애니메이션을 켰습니다.");
+    }
+
+    function updateSettingsUI() {
+      const iconEl = document.getElementById("sound-icon");
+      const labelEl = document.getElementById("sound-label");
+      if (iconEl && labelEl) {
+        iconEl.textContent = appSettings.soundEnabled ? "🔊" : "🔇";
+        labelEl.textContent = appSettings.soundEnabled ? "소리 켜짐" : "소리 꺼짐";
+      }
+
+      const motionBtn = document.getElementById("btn-motion-toggle");
+      if (motionBtn) {
+        motionBtn.textContent = appSettings.reduceMotion ? "✨ 축하 효과 꺼짐" : "✨ 축하 효과 켜짐";
+      }
+      if (appSettings.reduceMotion) {
+        document.body.classList.add("reduce-motion");
+      } else {
+        document.body.classList.remove("reduce-motion");
+      }
+    }
+
+    /* -----------------------------------------------------------
+       4. STORAGE HELPERS (Safe LocalStorage Operations)
+    ----------------------------------------------------------- */
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appSettings = { ...appSettings, ...parsed };
+        }
+      } catch (e) {}
+      updateSettingsUI();
+    }
+
+    function saveSettings() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(appSettings));
+      } catch (e) {}
+    }
+
+    function saveCurrentSession() {
+      try {
+        const payload = {
+          profile: appState.profile,
+          currentIndex: appState.currentIndex,
+          answers: appState.answers,
+          updatedAt: new Date().toISOString()
+        };
+        localStorage.setItem(STORAGE_KEYS.CURRENT_SESSION, JSON.stringify(payload));
+      } catch (e) {}
+    }
+
+    function loadCurrentSession() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.CURRENT_SESSION);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function clearCurrentSession() {
+      try {
+        localStorage.removeItem(STORAGE_KEYS.CURRENT_SESSION);
+      } catch (e) {}
+    }
+
+    function getHistoryList() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.HISTORY_LIST);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveHistoryRecord(record) {
+      try {
+        const list = getHistoryList();
+        list.unshift(record);
+        // Keep up to 30 recent records locally
+        if (list.length > 30) list.length = 30;
+        localStorage.setItem(STORAGE_KEYS.HISTORY_LIST, JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    /* -----------------------------------------------------------
+       5. UI NAVIGATION, TOAST & CUSTOM MODAL
+    ----------------------------------------------------------- */
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add("hidden");
+      }, 2600);
+    }
+
+    function openModal(title, desc, buttons) {
+      document.getElementById("modal-title").textContent = title;
+      document.getElementById("modal-desc").textContent = desc;
+      const btnContainer = document.getElementById("modal-buttons");
+      btnContainer.innerHTML = "";
+
+      buttons.forEach(btn => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = btn.label;
+        b.className = btn.className || "min-h-[54px] w-full rounded-2xl font-bold text-lg px-4 py-3 bg-slate-100 text-slate-900";
+        b.onclick = () => {
+          closeModal();
+          if (btn.onClick) btn.onClick();
+        };
+        btnContainer.appendChild(b);
+      });
+
+      const overlay = document.getElementById("modal-overlay");
+      overlay.classList.remove("hidden");
+      overlay.classList.add("flex");
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById("modal-overlay");
+      overlay.classList.add("hidden");
+      overlay.classList.remove("flex");
+    }
+
+    function showScreen(screenId) {
+      document.querySelectorAll(".screen").forEach(el => el.classList.remove("active"));
+      const target = document.getElementById(screenId);
+      if (target) target.classList.add("active");
+
+      const progressEl = document.getElementById("quiz-progress-container");
+      const homeBtn = document.getElementById("btn-home");
+
+      if (screenId === "screen-quiz") {
+        progressEl.classList.remove("hidden");
+      } else {
+        progressEl.classList.add("hidden");
+      }
+
+      if (screenId === "screen-start") {
+        homeBtn.classList.add("invisible");
+        checkUnfinishedSessionOnStart();
+      } else {
+        homeBtn.classList.remove("invisible");
+      }
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function checkUnfinishedSessionOnStart() {
+      const saved = loadCurrentSession();
+      const resumeBox = document.getElementById("resume-box");
+      const startBtn = document.getElementById("btn-start-main");
+
+      if (saved && Array.isArray(saved.answers)) {
+        const answeredCount = saved.answers.filter(v => v !== null).length;
+        if (answeredCount > 0 && answeredCount < 25) {
+          resumeBox.classList.remove("hidden");
+          document.getElementById("resume-info-text").textContent =
+            `총 25문항 중 ${answeredCount}문항까지 답변하셨습니다. 이어서 완료하시겠어요?`;
+          startBtn.classList.add("hidden");
+          return;
+        }
+      }
+      resumeBox.classList.add("hidden");
+      startBtn.classList.remove("hidden");
+    }
+
+    function handleHomeButton() {
+      const isQuizActive = document.getElementById("screen-quiz").classList.contains("active");
+      const isProfileActive = document.getElementById("screen-profile").classList.contains("active");
+
+      if (isQuizActive || isProfileActive) {
+        openModal(
+          "어디로 이동할까요?",
+          "현재 진행 중인 진단 내용은 기기에 자동 저장됩니다.",
+          [
+            {
+              label: "▶️ 계속 진단하기",
+              className: "min-h-[54px] w-full rounded-2xl font-extrabold text-lg px-4 py-3 bg-blue-700 text-white",
+              onClick: () => {}
+            },
+            {
+              label: "🏠 첫 화면으로 돌아가기",
+              className: "min-h-[54px] w-full rounded-2xl font-bold text-lg px-4 py-3 bg-slate-100 text-slate-900",
+              onClick: () => showScreen("screen-start")
+            },
+            {
+              label: "🗑️ 답변을 모두 지우고 새로 시작하기",
+              className: "min-h-[54px] w-full rounded-2xl font-bold text-lg px-4 py-3 bg-rose-50 text-rose-700 border border-rose-200",
+              onClick: () => confirmResetAllAnswers()
+            }
+          ]
+        );
+      } else {
+        showScreen("screen-start");
+      }
+    }
+
+    function confirmResetAllAnswers() {
+      openModal(
+        "정말 답변을 모두 지울까요?",
+        "지금까지 선택하신 답변이 모두 삭제되며 처음부터 다시 시작합니다.",
+        [
+          {
+            label: "네, 모두 지우고 새로 시작합니다",
+            className: "min-h-[54px] w-full rounded-2xl font-extrabold text-lg px-4 py-3 bg-rose-600 text-white",
+            onClick: () => {
+              resetStateToFresh();
+              showScreen("screen-profile");
+              showToast("초기화되었습니다. 처음부터 시작합니다.");
+            }
+          },
+          {
+            label: "취소 (기존 답변 유지)",
+            className: "min-h-[54px] w-full rounded-2xl font-bold text-lg px-4 py-3 bg-slate-100 text-slate-900",
+            onClick: () => {}
+          }
+        ]
+      );
+    }
+
+    function goHomeDirect() {
+      showScreen("screen-start");
+    }
+
+    /* -----------------------------------------------------------
+       6. PROFILE SELECTION LOGIC
+    ----------------------------------------------------------- */
+    function resetStateToFresh() {
+      clearCurrentSession();
+      appState.profile = {
+        diagType: "일반 진단",
+        age: "",
+        industry: "",
+        usedAi: [],
+        goal: ""
+      };
+      appState.currentIndex = 0;
+      appState.answers = new Array(25).fill(null);
+      appState.isTransitioning = false;
+      syncProfileButtonsUI();
+    }
+
+    function startNewFlow() {
+      initAudioContext();
+      playSoundEffect("start");
+      resetStateToFresh();
+      showScreen("screen-profile");
+    }
+
+    function confirmNewDiagnosis() {
+      const saved = loadCurrentSession();
+      const hasUnfinished = saved && saved.answers && saved.answers.some(v => v !== null);
+      if (hasUnfinished) {
+        confirmResetAllAnswers();
+      } else {
+        startNewFlow();
+      }
+    }
+
+    function resumeDiagnosis() {
+      initAudioContext();
+      playSoundEffect("start");
+      const saved = loadCurrentSession();
+      if (!saved) {
+        startNewFlow();
+        return;
+      }
+      appState.profile = saved.profile || appState.profile;
+      appState.answers = saved.answers || new Array(25).fill(null);
+      const firstUnanswered = appState.answers.findIndex(v => v === null);
+      appState.currentIndex = firstUnanswered !== -1 ? firstUnanswered : 0;
+      appState.isTransitioning = false;
+
+      showScreen("screen-quiz");
+      renderCurrentQuestion();
+      showToast("이전 진단 내용부터 이어서 시작합니다!");
+    }
+
+    function selectSingleOption(field, value, btnEl) {
+      initAudioContext();
+      playSoundEffect("tap");
+      appState.profile[field] = value;
+      syncProfileButtonsUI();
+    }
+
+    function toggleAiOption(value) {
+      initAudioContext();
+      playSoundEffect("tap");
+      let list = [...appState.profile.usedAi];
+
+      if (value === "사용하지 않음") {
+        // Exclusive selection
+        list = list.includes("사용하지 않음") ? [] : ["사용하지 않음"];
+      } else {
+        // Remove '사용하지 않음' if selecting any AI tool
+        list = list.filter(item => item !== "사용하지 않음");
+        if (list.includes(value)) {
+          list = list.filter(item => item !== value);
+        } else {
+          list.push(value);
+        }
+      }
+      appState.profile.usedAi = list;
+      syncProfileButtonsUI();
+    }
+
+    function syncProfileButtonsUI() {
+      // Single fields
+      ["diagType", "age", "industry", "goal"].forEach(field => {
+        const container = document.getElementById(`group-${field}`);
+        if (!container) return;
+        const selectedVal = appState.profile[field];
+        container.querySelectorAll("button").forEach(btn => {
+          const val = btn.getAttribute("data-value");
+          if (val === selectedVal) {
+            btn.className = "btn-choice px-4 py-3 rounded-2xl border-2 border-blue-600 bg-blue-50 text-blue-900 font-extrabold text-lg shadow-xs";
+          } else {
+            btn.className = "btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-bold text-lg";
+          }
+        });
+      });
+
+      // Multi field: usedAi
+      const aiContainer = document.getElementById("group-usedAi");
+      if (aiContainer) {
+        aiContainer.querySelectorAll("button").forEach(btn => {
+          const val = btn.getAttribute("data-value");
+          const isSelected = appState.profile.usedAi.includes(val);
+          const colSpanClass = val === "사용하지 않음" ? " col-span-2 sm:col-span-2" : "";
+          if (isSelected) {
+            btn.className = `btn-choice px-4 py-3 rounded-2xl border-2 border-blue-600 bg-blue-50 text-blue-900 font-extrabold text-lg shadow-xs${colSpanClass}`;
+          } else {
+            btn.className = `btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-bold text-lg${colSpanClass}`;
+          }
+        });
+      }
+    }
+
+    function submitProfileAndStartQuiz() {
+      if (!appState.profile.age) {
+        showToast("1번 연령대를 선택해 주세요.");
+        return;
+      }
+      if (!appState.profile.industry) {
+        showToast("2번 업종을 선택해 주세요.");
+        return;
+      }
+      if (appState.profile.usedAi.length === 0) {
+        showToast("3번 사용 중인 AI 항목을 선택해 주세요.");
+        return;
+      }
+      if (!appState.profile.goal) {
+        showToast("4번 활용하고 싶은 분야를 선택해 주세요.");
+        return;
+      }
+
+      playSoundEffect("start");
+      saveCurrentSession();
+      showScreen("screen-quiz");
+      renderCurrentQuestion();
+    }
+
+    /* -----------------------------------------------------------
+       7. QUIZ RENDERING & AUTO-ADVANCE WITH DOUBLE-TAP GUARD
+    ----------------------------------------------------------- */
+    function renderCurrentQuestion() {
+      const idx = appState.currentIndex;
+      const q = QUESTIONS[idx];
+      const domain = DOMAINS.find(d => d.id === q.domainId);
+
+      // Update Top Progress Bar
+      const currentNum = idx + 1;
+      const remaining = 25 - currentNum;
+      const percent = Math.round((currentNum / 25) * 100);
+
+      document.getElementById("progress-question-text").textContent = `${currentNum} / 25번 문항`;
+      document.getElementById("progress-remaining-text").textContent = `남은 질문 ${remaining}개 (${percent}%)`;
+      document.getElementById("progress-bar-fill").style.width = `${percent}%`;
+
+      // Update Question Card
+      document.getElementById("q-domain-badge").textContent = `${domain.icon} ${domain.name}`;
+      document.getElementById("q-number-badge").textContent = `Q${currentNum} / 25`;
+      document.getElementById("q-text").textContent = q.text;
+
+      // Reset Example Collapse State
+      const exBox = document.getElementById("q-example-box");
+      const exLabel = document.getElementById("example-btn-label");
+      exBox.classList.add("hidden");
+      exLabel.textContent = "쉬운 예시 보기";
+      document.getElementById("q-example-text").textContent = q.example;
+
+      // Render 5 Choices (No score displayed during quiz)
+      const container = document.getElementById("answer-options-container");
+      container.innerHTML = "";
+      const savedScore = appState.answers[idx];
+
+      ANSWER_CHOICES.forEach(choice => {
+        const isSelected = savedScore === choice.score;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("role", "radio");
+        btn.setAttribute("aria-checked", isSelected ? "true" : "false");
+        btn.className = isSelected
+          ? "btn-choice w-full px-5 py-4 rounded-2xl border-2 border-blue-600 bg-blue-50 text-blue-950 font-black text-xl flex items-center justify-between gap-3 text-left shadow-xs"
+          : "btn-choice w-full px-5 py-4 rounded-2xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-900 font-bold text-xl flex items-center justify-between gap-3 text-left";
+
+        btn.innerHTML = `
+          <span class="flex items-center gap-3">
+            <span class="text-2xl" aria-hidden="true">${choice.emoji}</span>
+            <span>${choice.label}</span>
+          </span>
+          <span class="check-indicator w-8 h-8 rounded-full flex items-center justify-center text-lg font-black ${isSelected ? "bg-blue-600 text-white" : "bg-slate-100 text-transparent"}">
+            ✓
+          </span>
+        `;
+
+        btn.onclick = () => handleSelectAnswer(choice.score, btn);
+        container.appendChild(btn);
+      });
+
+      // Previous Button state
+      const prevBtn = document.getElementById("btn-prev-question");
+      prevBtn.disabled = idx === 0;
+    }
+
+    function toggleQuestionExample() {
+      const exBox = document.getElementById("q-example-box");
+      const exLabel = document.getElementById("example-btn-label");
+      const isHidden = exBox.classList.contains("hidden");
+      if (isHidden) {
+        exBox.classList.remove("hidden");
+        exLabel.textContent = "예시 접기";
+      } else {
+        exBox.classList.add("hidden");
+        exLabel.textContent = "쉬운 예시 보기";
+      }
+    }
+
+    function handleSelectAnswer(score, clickedBtn) {
+      // Prevent double-tap skipping or duplicate scoring
+      if (appState.isTransitioning) return;
+      appState.isTransitioning = true;
+
+      initAudioContext();
+      const idx = appState.currentIndex;
+      appState.answers[idx] = score;
+      saveCurrentSession();
+
+      // Immediately show visual check and active color on selected button
+      const allBtns = document.querySelectorAll("#answer-options-container button");
+      allBtns.forEach(b => {
+        b.className = "btn-choice w-full px-5 py-4 rounded-2xl border-2 border-slate-200 bg-white text-slate-500 font-bold text-xl flex items-center justify-between gap-3 text-left";
+        const ind = b.querySelector(".check-indicator");
+        if (ind) ind.className = "check-indicator w-8 h-8 rounded-full flex items-center justify-center text-lg font-black bg-slate-100 text-transparent";
+      });
+
+      clickedBtn.className = "btn-choice w-full px-5 py-4 rounded-2xl border-2 border-blue-600 bg-blue-100 text-blue-950 font-black text-xl flex items-center justify-between gap-3 text-left shadow-sm";
+      const activeInd = clickedBtn.querySelector(".check-indicator");
+      if (activeInd) {
+        activeInd.className = "check-indicator w-8 h-8 rounded-full flex items-center justify-center text-lg font-black bg-blue-600 text-white";
+      }
+
+      // Play appropriate sound effect
+      const isLastQuestion = idx === 24;
+      const isDomainEnd = (idx + 1) % 5 === 0 && !isLastQuestion;
+
+      if (isLastQuestion) {
+        playSoundEffect("complete");
+      } else if (isDomainEnd) {
+        playSoundEffect("domain");
+      } else {
+        playSoundEffect("tap");
+      }
+
+      // Auto-advance after ~220ms
+      setTimeout(() => {
+        if (idx < 24) {
+          appState.currentIndex = idx + 1;
+          appState.isTransitioning = false;
+          renderCurrentQuestion();
+        } else {
+          appState.isTransitioning = false;
+          completeDiagnosis();
+        }
+      }, 220);
+    }
+
+    function goToPrevQuestion() {
+      if (appState.isTransitioning) return;
+      if (appState.currentIndex > 0) {
+        playSoundEffect("tap");
+        appState.currentIndex -= 1;
+        renderCurrentQuestion();
+      }
+    }
+
+    /* -----------------------------------------------------------
+       8. SCORING, RULE-BASED PRESCRIPTION & RESULT GENERATION
+    ----------------------------------------------------------- */
+    function calculateDiagnosisResult(profile, answers) {
+      const domainScores = DOMAINS.map((domain, dIdx) => {
+        const start = dIdx * 5;
+        const slice = answers.slice(start, start + 5);
+        const sum = slice.reduce((acc, val) => acc + (Number(val) || 0), 0);
+        return {
+          ...domain,
+          score: sum,
+          maxScore: 20
+        };
+      });
+
+      const totalScore = domainScores.reduce((acc, d) => acc + d.score, 0);
+      const levelObj = LEVELS.find(l => totalScore >= l.min && totalScore <= l.max) || LEVELS[0];
+
+      // Determine best domain
+      let bestDomain = domainScores[0];
+      domainScores.forEach(d => {
+        if (d.score > bestDomain.score) bestDomain = d;
+      });
+
+      // Determine priority improvement domain (lowest score; tie-breaker uses user's selected goal)
+      const goalToDomainId = {
+        "AI 기초 배우기": 1,
+        "홍보·광고": 3,
+        "매출 향상": 4,
+        "정부지원사업 찾기": 4,
+        "가게 경영관리": 4,
+        "업무 시간 줄이기": 5
+      };
+      const preferredDomainId = goalToDomainId[profile.goal] || 3;
+
+      let worstDomain = domainScores[0];
+      domainScores.forEach(d => {
+        if (d.score < worstDomain.score) {
+          worstDomain = d;
+        } else if (d.score === worstDomain.score && d.id === preferredDomainId) {
+          worstDomain = d;
+        }
+      });
+
+      // Check Safety Items: Q5 (index 4: Personal Info) & Q10 (index 9: Fact Check)
+      const q5Score = Number(answers[4]) || 0;
+      const q10Score = Number(answers[9]) || 0;
+      const needsSafetyWarning = q5Score <= 2 || q10Score <= 2;
+
+      return {
+        id: "diag_" + Date.now(),
+        createdAt: new Date().toISOString(),
+        profile: { ...profile },
+        answers: [...answers],
+        totalScore,
+        level: levelObj,
+        domainScores,
+        bestDomain,
+        worstDomain,
+        needsSafetyWarning,
+        q5Score,
+        q10Score
+      };
+    }
+
+    function generateTailoredPrescription(result) {
+      const { profile, worstDomain, bestDomain, totalScore, needsSafetyWarning, q5Score, q10Score } = result;
+      const industry = profile.industry || "소상공인";
+      const goal = profile.goal || "매출 향상";
+
+      // Industry context variables
+      const industryExamples = {
+        "음식점·카페": {
+          item: "대표 메뉴와 신메뉴",
+          place: "네이버 플레이스·배달앱·인스타그램",
+          reviewTarget: "배달앱과 영수증 리뷰",
+          costItem: "식자재 원가와 배달 수수료"
+        },
+        "도소매업": {
+          item: "인기 상품과 계절 신상품",
+          place: "스마트스토어·당근비즈·블로그",
+          reviewTarget: "구매 후기와 단골 문의",
+          costItem: "사입 원가와 재고 회전율"
+        },
+        "서비스업": {
+          item: "시술·서비스 프로그램과 예약 혜택",
+          place: "네이버 예약·인스타그램·카카오채널",
+          reviewTarget: "방문 고객 후기와 상담 내역",
+          costItem: "소모품비와 시간당 매출"
+        },
+        "제조업": {
+          item: "주력 생산 제품과 납품 강점",
+          place: "기업 소개서·블로그·B2B 제안서",
+          reviewTarget: "거래처 피드백과 납기 문의",
+          costItem: "원자재 단가와 생산 인건비"
+        },
+        "교육·컨설팅": {
+          item: "핵심 강의 커리큘럼과 수강 혜택",
+          place: "네이버 블로그·유튜브·카카오채널",
+          reviewTarget: "수강생 후기와 상담 질문",
+          costItem: "홍보비와 강의 준비 시간"
+        },
+        "예비창업": {
+          item: "창업 아이템과 오픈 예정 혜택",
+          place: "사업계획서·SNS 오픈 예고",
+          reviewTarget: "예비 고객 설문과 상권 리뷰",
+          costItem: "초기 투자비와 월 고정비"
+        },
+        "기타": {
+          item: "우리 가게 핵심 상품·서비스",
+          place: "블로그·SNS·고객 안내 문자",
+          reviewTarget: "고객 문의와 이용 후기",
+          costItem: "월 고정비와 운영 비용"
+        }
+      };
+
+      const ctx = industryExamples[industry] || industryExamples["기타"];
+
+      // Strength & Weakness narratives
+      let strengthText = `사장님은 5개 영역 중 '${bestDomain.shortName}'(${bestDomain.score}/20점) 역량이 가장 돋보입니다. `;
+      if (bestDomain.score >= 14) {
+        strengthText += `해당 분야는 이미 실전에 바로 적용할 수 있는 탄탄한 수준이므로, 이를 바탕으로 다른 영역까지 넓혀가시면 시너지가 매우 큽니다.`;
+      } else if (bestDomain.score >= 8) {
+        strengthText += `기본 감각을 잘 잡고 계시므로, 조금만 반복 연습하시면 우리 가게의 강력한 무기가 될 수 있습니다.`;
+      } else {
+        strengthText += `이제 막 AI를 알아가는 단계이시므로 나쁜 습관 없이 처음부터 가장 쉽고 효과적인 방법만 쏙쏙 골라 배우실 수 있는 좋은 출발점입니다.`;
+      }
+
+      let weaknessText = `현재 가장 먼저 보완하면 좋은 영역은 '${worstDomain.shortName}'(${worstDomain.score}/20점)입니다. `;
+      if (worstDomain.id === 1) {
+        weaknessText += `AI 앱 실행과 음성·텍스트 입력에 익숙해지시면, 스마트폰 하나로 언제든 비서를 두는 효과를 얻으실 수 있습니다.`;
+      } else if (worstDomain.id === 2) {
+        weaknessText += `AI에게 우리 가게 상황을 구체적으로 알려주고 다시 요청하는 방법만 익히셔도 답변의 품질이 3배 이상 좋아집니다.`;
+      } else if (worstDomain.id === 3) {
+        weaknessText += `${ctx.place}에 올릴 홍보글과 안내 이미지를 AI로 만드시면 광고 대행 비용을 아끼면서 신규 손님을 꾸준히 모을 수 있습니다.`;
+      } else if (worstDomain.id === 4) {
+        weaknessText += `고객 후기 분석, 경쟁점 비교, 정부지원사업 탐색에 AI를 활용하시면 감에 의존하던 경영에서 벗어나 데이터 기반 의사결정이 가능해집니다.`;
+      } else {
+        weaknessText += `자주 쓰는 답변과 안내문을 AI에 저장해 두시면 매일 반복되는 단순 업무 시간을 절반 이하로 줄이실 수 있습니다.`;
+      }
+
+      // Build 3 Concrete Tasks tailored to worstDomain + industry + goal
+      const taskPoolByDomain = {
+        1: [
+          {
+            title: "스마트폰으로 AI 앱 설치하고 말로 첫 질문하기",
+            time: "약 5분",
+            aiTool: "챗GPT 또는 제미나이 (스마트폰 무료 앱)",
+            whatToDo: "스마트폰 앱스토어에서 챗GPT 또는 제미나이를 설치한 뒤, 타자를 치지 말고 마이크 버튼을 눌러 말로 질문해 보세요.",
+            prompt: `안녕하세요. 저는 ${industry}을(를) 운영하는 사장입니다. 오늘 날씨가 흐린데 매장을 찾아주신 손님들께 건넬 따뜻하고 기분 좋은 인사말 3가지만 추천해 주세요.`,
+            verify: "AI가 3가지 인사말을 자연스러운 한국어로 제안하고, 사장님이 직접 읽었을 때 손님에게 바로 건넬 수 있을 만큼 부드러우면 성공입니다."
+          },
+          {
+            title: "우리 가게 맞춤 '개인정보 가리기' 연습하기",
+            time: "약 5분",
+            aiTool: "챗GPT, 제미나이, 클로드 중 편한 AI",
+            whatToDo: "손님 이름·전화번호·계좌번호 같은 민감 정보는 '홍길동', '010-XXXX-XXXX'처럼 가린 뒤 안내 문자를 다듬어 달라고 요청합니다.",
+            prompt: `단골손님에게 보낼 예약 확인 안내 문자를 정중하고 친절하게 다듬어 주세요. 단, 고객 이름과 연락처는 [고객명], [연락처]로 비워두고 가게 이름은 '${industry} 우리매장'으로 작성해 주세요.`,
+            verify: "완성된 문자에 실제 개인정보가 전혀 들어있지 않고, 복사해서 바로 문자로 보낼 수 있는 깔끔한 형태인지 확인하세요."
+          },
+          {
+            title: `내 목표('${goal}')에 딱 맞는 AI 활용법 3가지 물어보기`,
+            time: "약 7분",
+            aiTool: "챗GPT 또는 제미나이",
+            whatToDo: "AI에게 사장님의 업종과 가장 해결하고 싶은 고민을 알려주고, 초보자도 오늘 바로 쓸 수 있는 활용법을 추천받습니다.",
+            prompt: `저는 ${industry}을(를) 운영하고 있고 AI 초보자입니다. '${goal}'을(를) 위해 제가 당장 이번 주에 따라 할 수 있는 가장 쉬운 AI 활용법 3가지를 순서대로 알려주세요.`,
+            verify: "어려운 영어 단어 없이 사장님이 바로 이해하고 실행할 수 있는 단계별 설명이 나왔는지 확인하세요."
+          }
+        ],
+        2: [
+          {
+            title: "우리 가게 프로필 카드 만들어 AI에게 학습시키기",
+            time: "약 10분",
+            aiTool: "챗GPT 또는 클로드",
+            whatToDo: "우리 가게의 위치, 주력 상품, 강점, 주요 고객층을 한 번 정리해 AI에게 입력하고 기억하게 합니다.",
+            prompt: `앞으로 우리 가게의 마케팅 비서 역할을 해주세요. 업종은 ${industry}이고, 주력 상품은 ${ctx.item}입니다. 주요 손님층은 30~50대 지역 주민입니다. 이 내용을 바탕으로 우리 가게의 핵심 매력 3가지를 요약해 주세요.`,
+            verify: "AI가 우리 가게의 특징을 정확히 이해하고 요약했는지 확인하세요. 틀린 부분이 있다면 “이 부분은 이렇게 고쳐줘”라고 바로 수정해 보세요."
+          },
+          {
+            title: "마음에 들 때까지 2번 연속 수정 요청하기",
+            time: "약 8분",
+            aiTool: "챗GPT 또는 제미나이",
+            whatToDo: "첫 번째 답변을 그대로 쓰지 말고 '더 짧게', '더 친근하게', '40~50대 손님 눈높이로' 조건을 추가해 다시 만들어 봅니다.",
+            prompt: `방금 만들어 준 소개글을 ${ctx.place}에 올리려고 합니다. 글자 수는 150자 이내로 줄이고, 손님이 바로 방문하고 싶어지도록 혜택 문구를 맨 앞에 넣어서 다시 써주세요.`,
+            verify: "첫 번째 답변보다 훨씬 읽기 편하고 실제 매장에 바로 붙이거나 올릴 수 있을 만큼 매끄러워졌는지 비교해 보세요."
+          },
+          {
+            title: "메뉴판·안내문 사진 찍어 AI에게 개선점 물어보기",
+            time: "약 10분",
+            aiTool: "챗GPT 또는 제미나이 (사진 첨부 기능 '+' 버튼)",
+            whatToDo: "매장의 메뉴판, 가격표, 또는 안내문 사진을 스마트폰으로 찍어 AI 채팅창의 '+' 버튼으로 올린 뒤 보완할 점을 물어봅니다.",
+            prompt: `첨부한 사진은 우리 ${industry} 매장의 안내문(또는 메뉴판)입니다. 처음 방문한 손님 입장에서 보기 불편한 점이나 더 눈에 띄게 고치면 좋을 문구를 3가지만 알려주세요.`,
+            verify: "사진 속 글자를 AI가 정확히 읽어냈는지 확인하고, 제안해 준 문구 중 1가지를 실제 매장에 적용해 보세요."
+          }
+        ],
+        3: [
+          {
+            title: `${ctx.place}에 올릴 우리 가게 매력 소개글 작성하기`,
+            time: "약 10분",
+            aiTool: "챗GPT 또는 클로드",
+            whatToDo: `${ctx.item}의 장점을 살려 온라인 지도나 SNS에 바로 복사해 붙여넣을 수 있는 홍보글을 만듭니다.`,
+            prompt: `저는 ${industry} 사장입니다. 우리 가게의 ${ctx.item}을(를) 소개하는 ${ctx.place}용 홍보글을 써주세요. 과장된 광고 느낌은 빼고, 동네 단골손님에게 진심을 담아 추천하는 따뜻한 말투로 해시태그 5개와 함께 작성해 주세요.`,
+            verify: "우리 가게의 실제 특징과 잘 맞는지 읽어보고, 어색한 단어만 살짝 고쳐서 바로 업로드해 보세요."
+          },
+          {
+            title: "고객 후기 5개를 모아 칭찬 포인트와 개선점 찾기",
+            time: "약 10분",
+            aiTool: "챗GPT 또는 제미나이",
+            whatToDo: `${ctx.reviewTarget}에 달린 최근 후기 5~10개를 복사해서 AI에 붙여넣고 핵심 내용을 요약받습니다.`,
+            prompt: `아래는 최근 우리 ${industry} 매장에 남겨진 고객 후기들입니다. 손님들이 가장 만족한 점 2가지와 아쉬워한 점 1가지, 그리고 재방문을 높이기 위한 감사 답글 예시 2개를 만들어 주세요. (후기 붙여넣기)`,
+            verify: "AI가 실제 후기 내용에 근거해 정리했는지 확인하고, 만들어 준 답글을 실제 리뷰에 달아보세요."
+          },
+          {
+            title: "무료 AI 디자인 도구로 행사 안내 포스터 만들기",
+            time: "약 15분",
+            aiTool: "미리캔버스 또는 캔바 (AI 문구·이미지 기능)",
+            whatToDo: "AI가 써준 짧은 홍보 문구를 미리캔버스나 캔바의 무료 템플릿에 넣어 매장 부착용·SNS용 포스터 1장을 완성합니다.",
+            prompt: `매장 입구 포스터와 인스타그램에 올릴 '${ctx.item} 특별 혜택 안내' 문구를 만들어 주세요. 큰 제목(10자 이내), 부제목(20자 이내), 방문 혜택 2줄로 깔끔하게 구성해 주세요.`,
+            verify: "스마트폰 화면에서 글자가 크게 잘 읽히는지 확인한 뒤 이미지로 저장해 매장이나 SNS에 올려보세요."
+          }
+        ],
+        4: [
+          {
+            title: "우리 가게 강점·약점(SWOT) 객관적 진단받기",
+            time: "약 10분",
+            aiTool: "챗GPT 또는 클로드",
+            whatToDo: "우리 가게의 위치, 가격대, 주력 상품, 주변 상권 분위기를 알려주고 매출을 늘릴 전략을 물어봅니다.",
+            prompt: `저는 ${industry}을(를) 운영 중입니다. 주력 상품은 ${ctx.item}입니다. 주변 경쟁 매장들과 비교했을 때 우리 가게가 내세울 수 있는 차별화 포인트 3가지와 단골 확보 이벤트 아이디어 2가지를 제안해 주세요.`,
+            verify: "우리 동네 상권 현실에 맞는 실행 가능한 아이디어인지 검토하고, 가장 마음에 드는 1가지를 이번 달 이벤트로 정해보세요."
+          },
+          {
+            title: "우리 가게에 맞는 소상공인 정부지원사업 검색하기",
+            time: "약 10분",
+            aiTool: "제미나이 또는 퍼플렉시티 (실시간 웹검색 지원 AI)",
+            whatToDo: "소상공인시장진흥공단, 중소벤처기업부 등에서 지원하는 정책자금, 스마트상점 기술보급, 마케팅 지원사업을 찾아봅니다.",
+            prompt: `현재 신청 가능한 소상공인 정부지원사업 중 '${industry}' 업종이 지원받을 수 있는 마케팅 지원, 스마트상점 지원, 경영안정자금 제도를 찾아서 지원 대상과 확인해야 할 공식 사이트(소상공인24 등)를 정리해 주세요.`,
+            verify: "AI가 알려준 사업명과 신청 기간을 반드시 '소상공인24' 또는 '기업마당' 공식 홈페이지에서 최종 확인하세요."
+          },
+          {
+            title: `${ctx.costItem} 점검 및 이익 개선 아이디어 얻기`,
+            time: "약 12분",
+            aiTool: "챗GPT 또는 클로드",
+            whatToDo: "개인정보나 계좌번호 없이 대략적인 매출 비중과 주요 지출 항목을 적어 주고, 순이익을 높일 방법을 물어봅니다.",
+            prompt: `우리 ${industry} 매장의 월 평균 지출 구조에서 ${ctx.costItem} 비중이 높은 편입니다. 손님 만족도를 떨어뜨리지 않으면서 비용을 줄이거나 객단가를 높일 수 있는 현실적인 경영 개선 방법 4가지를 알려주세요.`,
+            verify: "바로 적용할 수 있는 비용 절감 또는 세트 상품 구성 아이디어가 구체적으로 나왔는지 확인하세요."
+          }
+        ],
+        5: [
+          {
+            title: "자주 쓰는 고객 문의·리뷰 답글 자동 템플릿 만들기",
+            time: "약 10분",
+            aiTool: "챗GPT 또는 제미나이",
+            whatToDo: "영업시간, 주차 안내, 예약 방법, 긍정 리뷰 답글, 아쉬운 리뷰 답글 5종 세트를 한 번에 만들어 메모장에 저장해 둡니다.",
+            prompt: `우리 ${industry} 매장에서 자주 받는 손님 질문(영업시간, 주차, 예약/포장 안내)에 대한 친절한 안내 문구 3가지와, 고객 리뷰에 달 감사 답글 3가지를 상황별로 만들어 주세요.`,
+            verify: "만들어진 문구를 스마트폰 메모장이나 카카오톡 '나와의 채팅'에 저장해 두고 10초 만에 복사해 쓸 수 있는지 확인하세요."
+          },
+          {
+            title: "우리 가게 전용 '맞춤형 AI 지침' 설정하기",
+            time: "약 10분",
+            aiTool: "챗GPT (맞춤형 설정) 또는 제미나이 (Gem)",
+            whatToDo: "매번 우리 가게를 설명하지 않아도 되도록 AI 설정창에 우리 가게 소개와 원하는 말투를 미리 등록해 둡니다.",
+            prompt: `내가 앞으로 질문을 하면 항상 '${industry} 전문 마케팅·경영 비서' 입장에서 답변해 줘. 답변은 초보자도 이해하기 쉽게 핵심만 번호를 매겨서 친절하게 작성해 줘.`,
+            verify: "새 대화창을 열었을 때도 우리 가게 맥락에 맞는 깔끔한 답변이 바로 나오는지 테스트해 보세요."
+          },
+          {
+            title: "AI 활용 전후 업무 시간 절약 기록표 만들기",
+            time: "약 8분",
+            aiTool: "챗GPT 또는 클로드",
+            whatToDo: "이번 주에 AI로 처리한 홍보글 작성, 안내문 제작, 아이디어 기획 작업이 기존보다 몇 분이나 줄었는지 체크리스트로 만듭니다.",
+            prompt: `소상공인이 주간 단위로 AI 활용 성과를 점검할 수 있는 아주 간단한 체크리스트 표를 만들어 주세요. 항목은 '작업 내용', 'AI 사용 전 걸린 시간', 'AI 사용 후 걸린 시간', '절약한 시간'으로 구성해 주세요.`,
+            verify: "매주 일요일 저녁 5분만 투자해 이번 주에 아낀 시간과 비용을 직접 눈으로 확인해 보세요."
+          }
+        ]
+      };
+
+      // Pick primary tasks from worstDomain, and if safety warning is triggered, ensure safety task is included
+      let selectedTasks = [...(taskPoolByDomain[worstDomain.id] || taskPoolByDomain[3])];
+      if (needsSafetyWarning && worstDomain.id !== 1) {
+        selectedTasks[2] = taskPoolByDomain[1][1]; // Include personal info safety practice as 3rd task
+      }
+
+      // 7-Day Plan
+      const plan7Days = [
+        { day: "1일차", task: `스마트폰에 AI 앱(챗GPT 또는 제미나이) 설치하고 말로 인사말 물어보기 (5분)` },
+        { day: "2일차", task: `우리 가게 핵심 정보(위치·${ctx.item}·강점) 5줄로 적어 AI에게 소개하기 (10분)` },
+        { day: "3일차", task: `${ctx.place}에 올릴 우리 가게 소개글 AI로 만들고 수정 요청 1번 해보기 (10분)` },
+        { day: "4일차", task: `최근 고객 후기 3~5개를 AI에게 보여주고 감사 답글 달기 (10분)` },
+        { day: "5일차", task: `AI가 추천한 문구로 매장 안내문이나 이벤트 포스터 초안 만들기 (15분)` },
+        { day: "6일차", task: `'${goal}'을(를) 주제로 AI와 5분간 대화하며 우리 가게 아이디어 2개 뽑기 (10분)` },
+        { day: "7일차", task: `일주일간 만든 결과물 중 1개를 실제 가게에 적용하고 아낀 시간 확인하기 (10분)` }
+      ];
+
+      // 30-Day Plan
+      const plan30Days = [
+        { week: "1주차 (기초 다지기)", desc: "AI와 매일 1번씩 대화하며 질문하는 습관 들이기 및 개인정보 보호 원칙 익히기" },
+        { week: "2주차 (홍보·마케팅 적용)", desc: `${ctx.place} 홍보글과 이벤트 안내 이미지를 주 2회 이상 AI로 제작해 게시하기` },
+        { week: "3주차 (고객·경영 분석)", desc: "고객 후기 요약, 경쟁 매장 비교, 우리 가게 맞춤 정부지원사업 1건 이상 탐색하기" },
+        { week: "4주차 (업무 자동화·정착)", desc: "자주 쓰는 안내 문구와 우리 가게 전용 AI 설정을 완성하고 재진단으로 성장 점수 확인하기" }
+      ];
+
+      // Recommended Courses
+      const courses = [
+        {
+          badge: "기초·실습",
+          title: "스마트폰 하나로 끝내는 소상공인 AI 첫걸음 과정",
+          desc: "챗GPT·제미나이 설치부터 말로 질문하기, 개인정보 안전 수칙까지 1:1 눈높이 실습"
+        },
+        {
+          badge: "맞춤 심화",
+          title: `${industry} 매출을 올리는 AI 홍보·마케팅 실전 과정`,
+          desc: `${ctx.place} 상위 노출 글쓰기, AI 홍보 포스터·숏폼 영상 제작 집중 훈련`
+        },
+        {
+          badge: "경영·지원",
+          title: "AI 활용 가게 경영 분석 및 정부지원사업 선정 전략 과정",
+          desc: "고객 리뷰 데이터 분석, 원가·매출 점검 및 소상공인 지원사업 사업계획서 작성법"
+        }
+      ];
+
+      return {
+        strengthText,
+        weaknessText,
+        tasks: selectedTasks,
+        plan7Days,
+        plan30Days,
+        courses
+      };
+    }
+
+    function completeDiagnosis() {
+      // Ensure all 25 questions are answered
+      const unansweredIdx = appState.answers.findIndex(v => v === null);
+      if (unansweredIdx !== -1) {
+        appState.currentIndex = unansweredIdx;
+        renderCurrentQuestion();
+        showToast(`${unansweredIdx + 1}번 문항에 답변해 주세요.`);
+        return;
+      }
+
+      const result = calculateDiagnosisResult(appState.profile, appState.answers);
+
+      // Find previous record for Before/After comparison before saving current
+      const history = getHistoryList();
+      const previousRecord = history.length > 0 ? history[0] : null;
+
+      saveHistoryRecord(result);
+      clearCurrentSession();
+      appState.lastViewedResult = result;
+
+      renderResultScreen(result, previousRecord);
+      showScreen("screen-result");
+
+      // Trigger Celebration Confetti (respects reduceMotion)
+      if (!appSettings.reduceMotion) {
+        launchConfetti();
+      }
+    }
+
+    function renderResultScreen(result, previousRecord = null) {
+      const { profile, totalScore, level, domainScores, bestDomain, worstDomain, needsSafetyWarning, q5Score, q10Score } = result;
+      const prescription = generateTailoredPrescription(result);
+
+      // 1. Hero Card
+      const aiUsedLabel = profile.usedAi && profile.usedAi.length > 0 ? profile.usedAi.join(", ") : "미선택";
+      document.getElementById("res-meta-info").textContent =
+        `${profile.diagType || "일반 진단"} · ${profile.industry} · ${profile.age} · 희망분야: ${profile.goal}`;
+
+      const badgeBox = document.getElementById("res-badge-box");
+      badgeBox.textContent = level.badge;
+      badgeBox.style.backgroundColor = level.bgLight;
+      badgeBox.style.borderColor = level.border;
+
+      const levelTag = document.getElementById("res-level-tag");
+      levelTag.textContent = level.level;
+      levelTag.style.backgroundColor = level.color;
+
+      document.getElementById("res-level-title").textContent = level.title;
+      document.getElementById("res-total-score").textContent = totalScore;
+      document.getElementById("res-encouragement").textContent = level.message;
+
+      // 2. Circular Score Graph Animation
+      const circle = document.getElementById("res-circle-progress");
+      const circumference = 2 * Math.PI * 58; // 364.42
+      const offset = circumference - (totalScore / 100) * circumference;
+      circle.style.stroke = level.color;
+      circle.style.transition = appSettings.reduceMotion ? "none" : "stroke-dashoffset 0.8s ease-out";
+      requestAnimationFrame(() => {
+        circle.style.strokeDashoffset = offset;
+      });
+
+      // Before / After Comparison Card
+      const compCard = document.getElementById("res-comparison-card");
+      if (previousRecord && previousRecord.id !== result.id) {
+        compCard.classList.remove("hidden");
+        renderComparisonIntoCard(previousRecord, result);
+      } else {
+        compCard.classList.add("hidden");
+      }
+
+      // 4. Pentagon Radar Chart (SVG)
+      renderPentagonRadarChart(domainScores, level.color);
+
+      // 3 & 5. Domain Scores & Horizontal Bar Chart
+      const barsContainer = document.getElementById("domain-bars-container");
+      barsContainer.innerHTML = "";
+      domainScores.forEach(d => {
+        const pct = Math.round((d.score / 20) * 100);
+        const row = document.createElement("div");
+        row.className = "bg-slate-50 rounded-2xl p-4 border border-slate-200";
+        row.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-lg font-extrabold text-slate-900">${d.icon} ${d.shortName}</span>
+            <span class="text-lg font-black text-blue-800">${d.score}점 <span class="text-sm font-bold text-slate-500">/ 20점</span></span>
+          </div>
+          <div class="w-full h-4 bg-slate-200 rounded-full overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-500" style="width: ${pct}%; background-color: ${level.color};"></div>
+          </div>
+        `;
+        barsContainer.appendChild(row);
+      });
+
+      // 6, 7, 8. Best / Worst / Safety / Strengths & Weaknesses
+      document.getElementById("res-best-domain").textContent = `${bestDomain.icon} ${bestDomain.shortName}`;
+      document.getElementById("res-best-score").textContent = `${bestDomain.score}점 / 20점`;
+
+      document.getElementById("res-worst-domain").textContent = `${worstDomain.icon} ${worstDomain.shortName}`;
+      document.getElementById("res-worst-score").textContent = `${worstDomain.score}점 / 20점`;
+
+      const safetyBox = document.getElementById("res-safety-warning");
+      if (needsSafetyWarning) {
+        safetyBox.classList.remove("hidden");
+        let reasons = [];
+        if (q5Score <= 2) reasons.push("개인정보 보호 구분(5번 문항)");
+        if (q10Score <= 2) reasons.push("AI 답변 사실 확인(10번 문항)");
+        document.getElementById("res-safety-text").textContent =
+          `사장님의 ${reasons.join(" 및 ")} 점수가 아직 낮게 나타났습니다. AI를 활용하실 때는 ① 고객 이름·전화번호·계좌번호·비밀번호를 절대 입력하지 마시고, ② AI가 알려준 지원금 일정이나 법규·숫자는 반드시 공식 기관 안내문으로 한 번 더 확인해 주세요!`;
+      } else {
+        safetyBox.classList.add("hidden");
+      }
+
+      document.getElementById("res-strength-desc").textContent = prescription.strengthText;
+      document.getElementById("res-weakness-desc").textContent = prescription.weaknessText;
+
+      // 9 & 10. Prescription Tasks
+      document.getElementById("res-prescription-intro").textContent =
+        `${profile.industry} 사장님의 '${worstDomain.shortName}' 역량 향상과 '${profile.goal}' 목표 달성을 위한 3가지 핵심 처방입니다.`;
+
+      const tasksContainer = document.getElementById("res-tasks-container");
+      tasksContainer.innerHTML = "";
+      prescription.tasks.forEach((task, idx) => {
+        const card = document.createElement("div");
+        card.className = "bg-slate-50 border-2 border-indigo-100 rounded-2xl p-5";
+        const safePromptId = `prompt-copy-${idx}`;
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span class="bg-indigo-700 text-white font-black text-sm px-3 py-1 rounded-full">실천 과제 ${idx + 1}</span>
+            <span class="bg-white border border-slate-200 text-slate-700 font-bold text-sm px-3 py-1 rounded-full">⏱️ 예상 시간: ${task.time}</span>
+          </div>
+          <h4 class="text-xl font-black text-slate-900 mb-3">${task.title}</h4>
+
+          <div class="space-y-2.5 text-base text-slate-800">
+            <p><strong class="text-indigo-900">📌 무엇을 하나요?</strong> ${task.whatToDo}</p>
+            <p><strong class="text-indigo-900">🤖 추천 AI 도구:</strong> ${task.aiTool}</p>
+
+            <div class="bg-white border border-indigo-200 rounded-xl p-4 mt-2">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="text-sm font-extrabold text-indigo-800">💬 AI에 바로 복사해서 붙여넣을 질문 예시</span>
+                <button type="button" onclick="copySinglePrompt('${safePromptId}')" class="no-print min-h-[38px] px-3 py-1 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-extrabold text-sm">
+                  📋 질문 복사
+                </button>
+              </div>
+              <p id="${safePromptId}" class="text-base text-slate-900 font-medium bg-indigo-50/50 p-3 rounded-lg border border-indigo-100 leading-relaxed">“${task.prompt}”</p>
+            </div>
+
+            <p class="pt-1"><strong class="text-emerald-800">✅ 잘 만들어졌는지 확인법:</strong> ${task.verify}</p>
+          </div>
+        `;
+        tasksContainer.appendChild(card);
+      });
+
+      // 11. 7-Day Plan
+      const plan7El = document.getElementById("res-plan-7days");
+      plan7El.innerHTML = prescription.plan7Days.map(item => `
+        <div class="flex items-start gap-3 bg-blue-50/60 border border-blue-100 rounded-xl p-3.5">
+          <span class="bg-blue-700 text-white font-black text-sm px-2.5 py-1 rounded-lg shrink-0">${item.day}</span>
+          <span class="text-base font-bold text-slate-800">${item.task}</span>
+        </div>
+      `).join("");
+
+      // 12. 30-Day Plan
+      const plan30El = document.getElementById("res-plan-30days");
+      plan30El.innerHTML = prescription.plan30Days.map(item => `
+        <div class="bg-emerald-50/60 border border-emerald-200 rounded-xl p-4">
+          <div class="font-black text-emerald-900 text-base mb-1">${item.week}</div>
+          <div class="text-base text-slate-800">${item.desc}</div>
+        </div>
+      `).join("");
+
+      // 13. Recommended Courses
+      const courseEl = document.getElementById("res-recommended-courses");
+      courseEl.innerHTML = prescription.courses.map(c => `
+        <div class="bg-white/10 border border-white/15 rounded-2xl p-4">
+          <span class="inline-block bg-amber-400 text-slate-950 font-black text-xs px-2.5 py-0.5 rounded-full mb-1.5">${c.badge}</span>
+          <div class="text-lg font-extrabold text-white mb-1">${c.title}</div>
+          <div class="text-sm sm:text-base text-slate-300">${c.desc}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderPentagonRadarChart(domainScores, strokeColor) {
+      const svg = document.getElementById("radar-chart-svg");
+      const cx = 180;
+      const cy = 158;
+      const maxR = 95;
+      const levels = [0.25, 0.5, 0.75, 1.0];
+
+      // 5 vertices starting from top (-90 deg)
+      const getPoint = (index, ratio) => {
+        const angle = (-90 + index * 72) * (Math.PI / 180);
+        return {
+          x: cx + maxR * ratio * Math.cos(angle),
+          y: cy + maxR * ratio * Math.sin(angle)
+        };
+      };
+
+      let svgHtml = "";
+
+      // Concentric pentagons
+      levels.forEach(r => {
+        const pts = [0, 1, 2, 3, 4].map(i => {
+          const p = getPoint(i, r);
+          return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+        }).join(" ");
+        svgHtml += `<polygon points="${pts}" fill="none" stroke="#cbd5e1" stroke-width="1.2" />`;
+      });
+
+      // Axis lines & Labels
+      const labelOffsets = [
+        { dx: 0, dy: -16, anchor: "middle" },   // Top: 기본 사용
+        { dx: 14, dy: 4, anchor: "start" },     // Right-Top: 질문 능력
+        { dx: 12, dy: 16, anchor: "start" },    // Right-Bottom: 홍보·마케팅
+        { dx: -12, dy: 16, anchor: "end" },     // Left-Bottom: 가게 경영
+        { dx: -14, dy: 4, anchor: "end" }       // Left-Top: 업무 자동화
+      ];
+
+      domainScores.forEach((d, i) => {
+        const outer = getPoint(i, 1);
+        svgHtml += `<line x1="${cx}" y1="${cy}" x2="${outer.x.toFixed(1)}" y2="${outer.y.toFixed(1)}" stroke="#cbd5e1" stroke-width="1.2" />`;
+
+        const off = labelOffsets[i];
+        const lx = outer.x + off.dx;
+        const ly = outer.y + off.dy;
+        svgHtml += `
+          <text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${off.anchor}" fill="#1e293b" font-size="13" font-weight="800">
+            ${d.shortName}
+          </text>
+          <text x="${lx.toFixed(1)}" y="${(ly + 16).toFixed(1)}" text-anchor="${off.anchor}" fill="${strokeColor}" font-size="13" font-weight="900">
+            (${d.score}점)
+          </text>
+        `;
+      });
+
+      // Data Polygon
+      const dataPts = domainScores.map((d, i) => {
+        const ratio = Math.max(0.05, d.score / 20);
+        const p = getPoint(i, ratio);
+        return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+      }).join(" ");
+
+      svgHtml += `<polygon points="${dataPts}" fill="${strokeColor}" fill-opacity="0.24" stroke="${strokeColor}" stroke-width="3" />`;
+
+      // Data Dots
+      domainScores.forEach((d, i) => {
+        const ratio = Math.max(0.05, d.score / 20);
+        const p = getPoint(i, ratio);
+        svgHtml += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5" fill="${strokeColor}" stroke="#ffffff" stroke-width="2" />`;
+      });
+
+      svg.innerHTML = svgHtml;
+    }
+
+    /* -----------------------------------------------------------
+       9. BEFORE/AFTER COMPARISON & HISTORY SCREEN
+    ----------------------------------------------------------- */
+    function formatKoreanDate(isoStr) {
+      try {
+        const d = new Date(isoStr);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        return `${y}.${m}.${day} ${hh}:${mm}`;
+      } catch (e) {
+        return "";
+      }
+    }
+
+    function buildComparisonSummary(prevRec, currRec) {
+      const diff = currRec.totalScore - prevRec.totalScore;
+      const domainChanges = currRec.domainScores.map((currD, idx) => {
+        const prevD = prevRec.domainScores[idx] || { score: 0 };
+        return {
+          name: currD.shortName,
+          icon: currD.icon,
+          prev: prevD.score,
+          curr: currD.score,
+          diff: currD.score - prevD.score
+        };
+      });
+
+      let mostImproved = domainChanges[0];
+      domainChanges.forEach(dc => {
+        if (dc.diff > mostImproved.diff) mostImproved = dc;
+      });
+
+      let focusNext = domainChanges[0];
+      domainChanges.forEach(dc => {
+        if (dc.curr < focusNext.curr) focusNext = dc;
+      });
+
+      return { diff, domainChanges, mostImproved, focusNext };
+    }
+
+    function renderComparisonIntoCard(prevRec, currRec) {
+      const comp = buildComparisonSummary(prevRec, currRec);
+      document.getElementById("comp-prev-date").textContent = `이전 진단: ${formatKoreanDate(prevRec.createdAt)} (${prevRec.profile.diagType || "일반"})`;
+      document.getElementById("comp-prev-score").textContent = `${prevRec.totalScore}점`;
+      document.getElementById("comp-curr-score").textContent = `${currRec.totalScore}점`;
+
+      const diffSign = comp.diff > 0 ? `+${comp.diff}점 ▲` : comp.diff < 0 ? `${comp.diff}점 ▼` : `0점 (동일)`;
+      document.getElementById("comp-diff-score").textContent = diffSign;
+
+      const changesHtml = comp.domainChanges.map(dc => {
+        const badge = dc.diff > 0
+          ? `<span class="text-emerald-700 font-black">+${dc.diff}점 상승</span>`
+          : dc.diff < 0
+            ? `<span class="text-rose-700 font-bold">${dc.diff}점</span>`
+            : `<span class="text-slate-500 font-bold">변화 없음</span>`;
+        return `
+          <div class="flex items-center justify-between text-base py-1 border-b border-emerald-100 last:border-0">
+            <span class="font-bold text-slate-800">${dc.icon} ${dc.name}</span>
+            <span>${dc.prev}점 → <strong>${dc.curr}점</strong> (${badge})</span>
+          </div>
+        `;
+      }).join("");
+      document.getElementById("comp-domain-changes").innerHTML = changesHtml;
+
+      document.getElementById("comp-most-improved").textContent =
+        comp.mostImproved.diff > 0
+          ? `${comp.mostImproved.icon} ${comp.mostImproved.name} (+${comp.mostImproved.diff}점)`
+          : `${comp.mostImproved.icon} ${comp.mostImproved.name} (점수 유지)`;
+
+      document.getElementById("comp-focus-next").textContent =
+        `${comp.focusNext.icon} ${comp.focusNext.name} (${comp.focusNext.curr}/20점)`;
+    }
+
+    function openHistoryScreen() {
+      const history = getHistoryList();
+      const listContainer = document.getElementById("history-list-container");
+      const compareBox = document.getElementById("history-compare-box");
+      const clearBtn = document.getElementById("btn-clear-history");
+
+      document.getElementById("custom-comparison-output").classList.add("hidden");
+
+      if (history.length === 0) {
+        compareBox.classList.add("hidden");
+        clearBtn.classList.add("hidden");
+        listContainer.innerHTML = `
+          <div class="text-center py-10 px-4 bg-slate-50 rounded-2xl border border-slate-200">
+            <div class="text-4xl mb-3">📭</div>
+            <p class="text-xl font-extrabold text-slate-800 mb-1">아직 저장된 진단 기록이 없습니다</p>
+            <p class="text-base text-slate-600">첫 진단을 완료하시면 이곳에서 점수와 성장 변화를 확인하실 수 있습니다.</p>
+          </div>
+        `;
+      } else {
+        clearBtn.classList.remove("hidden");
+
+        if (history.length >= 2) {
+          compareBox.classList.remove("hidden");
+          const prevSelect = document.getElementById("select-prev-record");
+          const currSelect = document.getElementById("select-curr-record");
+          prevSelect.innerHTML = "";
+          currSelect.innerHTML = "";
+
+          history.forEach((rec, idx) => {
+            const label = `[${formatKoreanDate(rec.createdAt)}] ${rec.profile.diagType || "일반"} - ${rec.totalScore}점 (${rec.level.title})`;
+            const opt1 = new Option(label, idx);
+            const opt2 = new Option(label, idx);
+            prevSelect.add(opt1);
+            currSelect.add(opt2);
+          });
+          // Default: compare older (index 1) vs latest (index 0)
+          prevSelect.value = "1";
+          currSelect.value = "0";
+        } else {
+          compareBox.classList.add("hidden");
+        }
+
+        listContainer.innerHTML = history.map((rec, idx) => `
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-1">
+                <span class="bg-blue-100 text-blue-900 font-extrabold text-xs px-2.5 py-0.5 rounded-full">${rec.profile.diagType || "일반 진단"}</span>
+                <span class="text-sm text-slate-500 font-bold">${formatKoreanDate(rec.createdAt)}</span>
+              </div>
+              <div class="text-xl font-black text-slate-900">
+                ${rec.level.badge} ${rec.totalScore}점 · ${rec.level.title}
+              </div>
+              <div class="text-sm text-slate-600 mt-1">
+                업종: ${rec.profile.industry} | 희망분야: ${rec.profile.goal}
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="viewSavedResult(${idx})" class="min-h-[48px] px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-base">
+                결과 보기
+              </button>
+              <button type="button" onclick="deleteSingleHistory(${idx})" class="min-h-[48px] px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-rose-50 text-slate-600 hover:text-rose-700 font-bold text-sm" aria-label="기록 삭제">
+                삭제
+              </button>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      showScreen("screen-history");
+    }
+
+    function runCustomComparison() {
+      const history = getHistoryList();
+      const prevIdx = Number(document.getElementById("select-prev-record").value);
+      const currIdx = Number(document.getElementById("select-curr-record").value);
+
+      if (prevIdx === currIdx) {
+        showToast("서로 다른 두 시점의 기록을 선택해 주세요.");
+        return;
+      }
+
+      const prevRec = history[prevIdx];
+      const currRec = history[currIdx];
+      const comp = buildComparisonSummary(prevRec, currRec);
+      const outEl = document.getElementById("custom-comparison-output");
+      outEl.classList.remove("hidden");
+
+      const diffText = comp.diff > 0 ? `+${comp.diff}점 향상되었습니다! 🎉` : comp.diff < 0 ? `${comp.diff}점 변화가 있습니다.` : `점수가 동일합니다.`;
+
+      outEl.innerHTML = `
+        <div class="bg-white rounded-2xl p-5 border-2 border-emerald-400">
+          <div class="text-center mb-4">
+            <div class="text-base font-bold text-slate-600">${prevRec.totalScore}점 → <span class="text-blue-700 font-black">${currRec.totalScore}점</span></div>
+            <div class="text-2xl font-black text-emerald-700 mt-1">${diffText}</div>
+          </div>
+          <div class="space-y-2 mb-4">
+            ${comp.domainChanges.map(dc => `
+              <div class="flex justify-between text-base border-b border-slate-100 pb-1.5">
+                <span class="font-bold">${dc.icon} ${dc.name}</span>
+                <span>${dc.prev}점 → <strong>${dc.curr}점</strong> (${dc.diff >= 0 ? "+" + dc.diff : dc.diff}점)</span>
+              </div>
+            `).join("")}
+          </div>
+          <div class="text-base bg-emerald-50 p-3.5 rounded-xl">
+            <p class="font-bold text-emerald-950">🏆 가장 많이 성장한 영역: ${comp.mostImproved.name} (${comp.mostImproved.diff >= 0 ? "+" + comp.mostImproved.diff : comp.mostImproved.diff}점)</p>
+            <p class="font-bold text-amber-900 mt-1">🎯 앞으로 집중할 영역: ${comp.focusNext.name} (${comp.focusNext.curr}/20점)</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function viewSavedResult(index) {
+      const history = getHistoryList();
+      const target = history[index];
+      if (!target) return;
+      const olderRecord = history[index + 1] || null;
+      appState.lastViewedResult = target;
+      renderResultScreen(target, olderRecord);
+      showScreen("screen-result");
+    }
+
+    function deleteSingleHistory(index) {
+      openModal(
+        "이 기록을 삭제할까요?",
+        "삭제된 기록은 복구할 수 없습니다.",
+        [
+          {
+            label: "삭제하기",
+            className: "min-h-[54px] w-full rounded-2xl font-extrabold text-lg px-4 py-3 bg-rose-600 text-white",
+            onClick: () => {
+              const history = getHistoryList();
+              history.splice(index, 1);
+              localStorage.setItem(STORAGE_KEYS.HISTORY_LIST, JSON.stringify(history));
+              openHistoryScreen();
+              showToast("기록이 삭제되었습니다.");
+            }
+          },
+          {
+            label: "취소",
+            className: "min-h-[54px] w-full rounded-2xl font-bold text-lg px-4 py-3 bg-slate-100 text-slate-900",
+            onClick: () => {}
+          }
+        ]
+      );
+    }
+
+    function confirmClearAllHistory() {
+      openModal(
+        "저장된 모든 기록을 삭제할까요?",
+        "기기에 저장된 모든 이전 진단 기록이 영구 삭제됩니다.",
+        [
+          {
+            label: "네, 전체 삭제합니다",
+            className: "min-h-[54px] w-full rounded-2xl font-extrabold text-lg px-4 py-3 bg-rose-600 text-white",
+            onClick: () => {
+              localStorage.removeItem(STORAGE_KEYS.HISTORY_LIST);
+              openHistoryScreen();
+              showToast("모든 진단 기록이 삭제되었습니다.");
+            }
+          },
+          {
+            label: "취소",
+            className: "min-h-[54px] w-full rounded-2xl font-bold text-lg px-4 py-3 bg-slate-100 text-slate-900",
+            onClick: () => {}
+          }
+        ]
+      );
+    }
+
+    /* -----------------------------------------------------------
+       10. SAVE IMAGE, PDF/PRINT, CLIPBOARD COPY & WEB SHARE
+    ----------------------------------------------------------- */
+    function fallbackCopyText(text) {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.left = "-9999px";
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      let success = false;
+      try {
+        success = document.execCommand("copy");
+      } catch (e) {
+        success = false;
+      }
+      document.body.removeChild(textarea);
+      return success;
+    }
+
+    function copySinglePrompt(elementId) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      const rawText = el.textContent.replace(/^[“"]|[”"]$/g, "").trim();
+      const ok = fallbackCopyText(rawText);
+      showToast(ok ? "✅ AI 질문 예시가 복사되었습니다! AI에 붙여넣어 보세요." : "복사에 실패했습니다. 글자를 길게 눌러 복사해 주세요.");
+    }
+
+    function buildResultSummaryText(result) {
+      if (!result) return "";
+      const domainLines = result.domainScores
+        .map(d => `- ${d.shortName}: ${d.score}점 / 20점`)
+        .join("\n");
+
+      return `[스마트한 사장님! AI 역량 자가진단 결과]
+■ 진단일시: ${formatKoreanDate(result.createdAt)}
+■ 업종 / 희망분야: ${result.profile.industry} / ${result.profile.goal}
+■ 종합 점수: ${result.totalScore}점 / 100점 (${result.level.level} ${result.level.title})
+
+[5대 영역별 점수]
+${domainLines}
+
+■ 가장 잘하는 영역: ${result.bestDomain.shortName} (${result.bestDomain.score}점)
+■ 우선 개선 영역: ${result.worstDomain.shortName} (${result.worstDomain.score}점)
+
+운영기관: 재도전사관학교(주)
+대표전화: 055-584-4050
+온라인 상담: https://open.kakao.com/o/s9UyXaWi`;
+    }
+
+    function copyResultText() {
+      const res = appState.lastViewedResult;
+      if (!res) return;
+      const text = buildResultSummaryText(res);
+      const ok = fallbackCopyText(text);
+      showToast(ok ? "📋 진단 결과가 클립보드에 복사되었습니다!" : "복사에 실패했습니다.");
+    }
+
+    async function shareResult() {
+      const res = appState.lastViewedResult;
+      if (!res) return;
+      const shareText = buildResultSummaryText(res);
+
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: "스마트한 사장님! AI 역량 자가진단 결과",
+            text: shareText
+          });
+          return;
+        } catch (e) {
+          if (e && e.name === "AbortError") return;
+        }
+      }
+      // Fallback for browsers without Web Share API
+      copyResultText();
+      showToast("📋 공유 기능이 지원되지 않는 브라우저여서 결과를 복사했습니다. 카카오톡에 붙여넣어 주세요!");
+    }
+
+    async function saveResultAsImage() {
+      const target = document.getElementById("result-capture-area");
+      if (!target || typeof html2canvas === "undefined") {
+        showToast("이미지 저장 도구를 불러오는 중입니다. 잠시 후 다시 눌러주세요.");
+        return;
+      }
+      showToast("🖼️ 결과 이미지를 생성하고 있습니다...");
+      try {
+        const canvas = await html2canvas(target, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#f8fafc",
+          logging: false
+        });
+        const link = document.createElement("a");
+        const dateTag = new Date().toISOString().slice(0, 10);
+        link.download = `스마트한사장님_AI진단결과_${dateTag}.png`;
+        link.href = canvas.toDataURL("image/png");
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast("✅ 결과 이미지가 저장되었습니다!");
+      } catch (e) {
+        showToast("이미지 저장 중 문제가 발생했습니다. PDF 저장/인쇄를 이용해 주세요.");
+      }
+    }
+
+    function printOrSavePdf() {
+      showToast("📄 인쇄 창에서 'PDF로 저장'을 선택하시면 파일로 보관됩니다.");
+      setTimeout(() => {
+        window.print();
+      }, 300);
+    }
+
+    /* -----------------------------------------------------------
+       11. CONFETTI CELEBRATION ANIMATION
+    ----------------------------------------------------------- */
+    function launchConfetti() {
+      const canvas = document.getElementById("confetti-canvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ["#1d4ed8", "#16a34a", "#f59e0b", "#7c3aed", "#ec4899"];
+      const pieces = Array.from({ length: 75 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * -canvas.height,
+        w: 8 + Math.random() * 6,
+        h: 10 + Math.random() * 8,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vy: 3 + Math.random() * 4,
+        vx: -2 + Math.random() * 4,
+        rot: Math.random() * 360,
+        vRot: -6 + Math.random() * 12
+      }));
+
+      let frame = 0;
+      function animateConfetti() {
+        frame++;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.y += p.vy;
+          p.x += p.vx;
+          p.rot += p.vRot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rot * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+
+        if (frame < 130) {
+          requestAnimationFrame(animateConfetti);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      requestAnimationFrame(animateConfetti);
+    }
+
+    /* -----------------------------------------------------------
+       12. PWA SETUP (Inline Manifest, Icons, Offline Service Worker)
+    ----------------------------------------------------------- */
+    let deferredInstallPrompt = null;
+
+    window.addEventListener("beforeinstallprompt", e => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    function openPwaGuideModal() {
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt.userChoice.finally(() => {
+          deferredInstallPrompt = null;
+        });
+        return;
+      }
+
+      const guideText = isIos
+        ? "아이폰·아이패드(Safari)에서는 화면 아래쪽 [공유 버튼(네모 위 화살표 ⬆️)]을 누른 뒤 [홈 화면에 추가]를 누르시면 일반 앱처럼 아이콘이 생깁니다."
+        : "안드로이드(Chrome · 삼성 인터넷)에서는 브라우저 오른쪽 위 [메뉴(⋮ 또는 ≡)]를 누른 뒤 [홈 화면에 추가] 또는 [앱 설치]를 누르시면 인터넷 없이도 바로 실행할 수 있습니다.";
+
+      openModal(
+        "📲 스마트폰 홈 화면에 앱처럼 추가하기",
+        guideText,
+        [
+          {
+            label: "확인했습니다",
+            className: "min-h-[54px] w-full rounded-2xl font-extrabold text-lg px-4 py-3 bg-blue-700 text-white",
+            onClick: () => {}
+          }
+        ]
+      );
+    }
+
+    function initInlinePWA() {
+      try {
+        // Generate SVG App Icon Data URI for Manifest
+        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#1e40af"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-size="240">🤖</text></svg>`;
+        const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgIcon);
+
+        const manifest = {
+          name: "스마트한 사장님! AI 역량 자가진단",
+          short_name: "스마트한 사장님",
+          description: "재도전사관학교(주) 소상공인 AI 활용 역량 자가진단 웹앱",
+          start_url: "./",
+          display: "standalone",
+          background_color: "#f8fafc",
+          theme_color: "#1e40af",
+          icons: [
+            { src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+            { src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+          ]
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+        const manifestURL = URL.createObjectURL(manifestBlob);
+        const link = document.createElement("link");
+        link.rel = "manifest";
+        link.href = manifestURL;
+        document.head.appendChild(link);
+
+        // Register Offline Cache Service Worker if supported on HTTPS/localhost
+        if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+          const swCode = `
+            const CACHE_NAME = 'smart-boss-ai-diag-v1';
+            self.addEventListener('install', (event) => {
+              self.skipWaiting();
+              event.waitUntil(
+                caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']))
+              );
+            });
+            self.addEventListener('activate', (event) => {
+              event.waitUntil(
+                caches.keys().then((keys) =>
+                  Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+                )
+              );
+            });
+            self.addEventListener('fetch', (event) => {
+              event.respondWith(
+                caches.match(event.request).then((cached) => cached || fetch(event.request).then((res) => {
+                  if (event.request.method === 'GET' && res.status === 200) {
+                    const copy = res.clone();
+                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+                  }
+                  return res;
+                }).catch(() => caches.match('./')))
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: "application/javascript" });
+          const swUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swUrl).catch(() => {});
+        }
+      } catch (e) {
+        // Fallback silently in sandboxed iframe environments
+      }
+    }
+
+    /* -----------------------------------------------------------
+       13. APP INITIALIZATION ON WINDOW LOAD
+    ----------------------------------------------------------- */
+    window.addEventListener("load", () => {
+      loadSettings();
+      checkUnfinishedSessionOnStart();
+      initInlinePWA();
+    });
+  </script>
+</body>
+</html>
