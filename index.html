@@ -404,16 +404,19 @@
           <!-- Rendered dynamically by JS -->
         </div>
 
-        <!-- Bottom Quiz Navigation (Previous Question) -->
+        <!-- Bottom Quiz Navigation -->
         <div class="mt-7 pt-5 border-t border-slate-100 flex items-center justify-between gap-3">
           <button type="button" id="btn-prev-question" onclick="goToPrevQuestion()" class="min-h-[52px] px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:pointer-events-none text-slate-800 font-bold text-lg flex items-center gap-2">
             <span>⬅️</span>
             <span>이전 질문</span>
           </button>
 
-          <span class="text-sm sm:text-base text-slate-500 font-medium text-right">
-            답변을 누르면 자동으로<br class="sm:hidden" /> 다음 질문으로 넘어갑니다
-          </span>
+          <div class="flex flex-col items-end gap-2">
+            <button type="button" id="btn-next-question" onclick="goToNextQuestion()" class="min-h-[52px] px-5 py-3 rounded-2xl bg-blue-700 hover:bg-blue-800 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold text-lg flex items-center gap-2" disabled>
+              다음 질문 ➡️
+            </button>
+            <span id="next-question-hint" class="text-sm text-slate-500 font-medium text-right">답변을 먼저 선택해 주세요.</span>
+          </div>
         </div>
       </div>
     </section>
@@ -1415,7 +1418,7 @@
     }
 
     /* -----------------------------------------------------------
-       7. QUIZ RENDERING & AUTO-ADVANCE WITH DOUBLE-TAP GUARD
+       7. QUIZ RENDERING & MANUAL QUESTION NAVIGATION
     ----------------------------------------------------------- */
     function renderCurrentQuestion() {
       const idx = appState.currentIndex;
@@ -1475,6 +1478,14 @@
       // Previous Button state
       const prevBtn = document.getElementById("btn-prev-question");
       prevBtn.disabled = idx === 0;
+
+      // Require an answer before the user can continue
+      const nextBtn = document.getElementById("btn-next-question");
+      nextBtn.disabled = savedScore === null;
+      nextBtn.textContent = idx === 24 ? "진단 결과 보기 🎉" : "다음 질문 ➡️";
+      document.getElementById("next-question-hint").textContent = savedScore === null
+        ? "답변을 먼저 선택해 주세요."
+        : "답변을 확인한 뒤 다음 버튼을 눌러주세요.";
     }
 
     function toggleQuestionExample() {
@@ -1491,9 +1502,7 @@
     }
 
     function handleSelectAnswer(score, clickedBtn) {
-      // Prevent double-tap skipping or duplicate scoring
       if (appState.isTransitioning) return;
-      appState.isTransitioning = true;
 
       initAudioContext();
       const idx = appState.currentIndex;
@@ -1514,29 +1523,37 @@
         activeInd.className = "check-indicator w-8 h-8 rounded-full flex items-center justify-center text-lg font-black bg-blue-600 text-white";
       }
 
-      // Play appropriate sound effect
-      const isLastQuestion = idx === 24;
-      const isDomainEnd = (idx + 1) % 5 === 0 && !isLastQuestion;
+      document.getElementById("btn-next-question").disabled = false;
+      document.getElementById("next-question-hint").textContent = "선택하셨습니다. 다음 버튼을 눌러주세요.";
+      playSoundEffect("tap");
+    }
 
-      if (isLastQuestion) {
+    function goToNextQuestion() {
+      if (appState.isTransitioning) return;
+      const idx = appState.currentIndex;
+
+      if (appState.answers[idx] === null) {
+        showToast("답변을 하나 선택해 주세요.");
+        return;
+      }
+
+      appState.isTransitioning = true;
+      const isDomainEnd = (idx + 1) % 5 === 0;
+      if (idx === 24) {
         playSoundEffect("complete");
+        completeDiagnosis();
       } else if (isDomainEnd) {
         playSoundEffect("domain");
       } else {
         playSoundEffect("tap");
       }
 
-      // Auto-advance after ~220ms
-      setTimeout(() => {
-        if (idx < 24) {
-          appState.currentIndex = idx + 1;
-          appState.isTransitioning = false;
-          renderCurrentQuestion();
-        } else {
-          appState.isTransitioning = false;
-          completeDiagnosis();
-        }
-      }, 220);
+      if (idx < 24) {
+        appState.currentIndex = idx + 1;
+        saveCurrentSession();
+        appState.isTransitioning = false;
+        renderCurrentQuestion();
+      }
     }
 
     function goToPrevQuestion() {
@@ -1544,6 +1561,7 @@
       if (appState.currentIndex > 0) {
         playSoundEffect("tap");
         appState.currentIndex -= 1;
+        saveCurrentSession();
         renderCurrentQuestion();
       }
     }
