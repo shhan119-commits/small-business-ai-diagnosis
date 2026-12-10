@@ -507,13 +507,14 @@
           <label class="block text-xl font-extrabold text-slate-900 mb-3">
             4. AI를 가장 잘 활용하고 싶은 분야는 무엇인가요?
           </label>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="group-goal">
-            <button type="button" data-value="홍보·광고" onclick="selectSingleOption('goal', '홍보·광고', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">📣 홍보·광고</button>
-            <button type="button" data-value="매출 향상" onclick="selectSingleOption('goal', '매출 향상', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">💰 매출 향상</button>
-            <button type="button" data-value="업무 시간 줄이기" onclick="selectSingleOption('goal', '업무 시간 줄이기', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">⏰ 업무 시간 줄이기</button>
-            <button type="button" data-value="정부지원사업 찾기" onclick="selectSingleOption('goal', '정부지원사업 찾기', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">🏛️ 정부지원사업 찾기</button>
-            <button type="button" data-value="가게 경영관리" onclick="selectSingleOption('goal', '가게 경영관리', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">📊 가게 경영관리</button>
-            <button type="button" data-value="AI 기초 배우기" onclick="selectSingleOption('goal', 'AI 기초 배우기', this)" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">🎓 AI 기초 배우기</button>
+          <p class="text-base text-slate-500 mb-3">여러 분야를 선택하실 수 있습니다.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="group-goal" role="group" aria-label="AI 활용 희망 분야, 복수 선택">
+            <button type="button" data-value="홍보·광고" aria-pressed="false" onclick="toggleGoalOption('홍보·광고')" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">📣 홍보·광고</button>
+            <button type="button" data-value="매출 향상" aria-pressed="false" onclick="toggleGoalOption('매출 향상')" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">💰 매출 향상</button>
+            <button type="button" data-value="업무 시간 줄이기" aria-pressed="false" onclick="toggleGoalOption('업무 시간 줄이기')" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">⏰ 업무 시간 줄이기</button>
+            <button type="button" data-value="정부지원사업 찾기" aria-pressed="false" onclick="toggleGoalOption('정부지원사업 찾기')" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">🏛️ 정부지원사업 찾기</button>
+            <button type="button" data-value="가게 경영관리" aria-pressed="false" onclick="toggleGoalOption('가게 경영관리')" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">📊 가게 경영관리</button>
+            <button type="button" data-value="AI 기초 배우기" aria-pressed="false" onclick="toggleGoalOption('AI 기초 배우기')" class="btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-800 font-bold text-lg">🎓 AI 기초 배우기</button>
           </div>
         </div>
 
@@ -1115,7 +1116,7 @@
         age: "",
         industry: "",
         usedAi: [],
-        goal: ""
+        goal: []
       },
       currentIndex: 0,
       answers: new Array(25).fill(null),
@@ -1452,7 +1453,7 @@
         age: "",
         industry: "",
         usedAi: [],
-        goal: ""
+        goal: []
       };
       appState.currentIndex = 0;
       appState.answers = new Array(25).fill(null);
@@ -1485,7 +1486,12 @@
         startNewFlow();
         return;
       }
-      appState.profile = saved.profile || appState.profile;
+      const savedProfile = saved.profile || {};
+      appState.profile = {
+        ...appState.profile,
+        ...savedProfile,
+        goal: getGoalSelections(savedProfile.goal)
+      };
       appState.answers = saved.answers || new Array(25).fill(null);
       const firstUnanswered = appState.answers.findIndex(v => v === null);
       appState.currentIndex = firstUnanswered !== -1 ? firstUnanswered : 0;
@@ -1524,9 +1530,29 @@
       syncProfileButtonsUI();
     }
 
+    function getGoalSelections(value) {
+      if (Array.isArray(value)) return value;
+      return value ? [value] : [];
+    }
+
+    function getGoalLabel(value) {
+      const selections = getGoalSelections(value);
+      return selections.length ? selections.join(", ") : "미선택";
+    }
+
+    function toggleGoalOption(value) {
+      initAudioContext();
+      playSoundEffect("tap");
+      const selections = getGoalSelections(appState.profile.goal);
+      appState.profile.goal = selections.includes(value)
+        ? selections.filter(item => item !== value)
+        : [...selections, value];
+      syncProfileButtonsUI();
+    }
+
     function syncProfileButtonsUI() {
       // Single fields
-      ["diagType", "age", "industry", "goal"].forEach(field => {
+      ["diagType", "age", "industry"].forEach(field => {
         const container = document.getElementById(`group-${field}`);
         if (!container) return;
         const selectedVal = appState.profile[field];
@@ -1539,6 +1565,20 @@
           }
         });
       });
+
+      // Multi-select field: desired AI usage goals
+      const goalContainer = document.getElementById("group-goal");
+      if (goalContainer) {
+        const selectedGoals = getGoalSelections(appState.profile.goal);
+        goalContainer.querySelectorAll("button").forEach(btn => {
+          const val = btn.getAttribute("data-value");
+          const isSelected = selectedGoals.includes(val);
+          btn.setAttribute("aria-pressed", isSelected ? "true" : "false");
+          btn.className = isSelected
+            ? "btn-choice px-4 py-3 rounded-2xl border-2 border-blue-600 bg-blue-50 text-blue-900 font-extrabold text-lg shadow-xs"
+            : "btn-choice px-4 py-3 rounded-2xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-bold text-lg";
+        });
+      }
 
       // Multi field: usedAi
       const aiContainer = document.getElementById("group-usedAi");
@@ -1569,7 +1609,7 @@
         showToast("3번 사용 중인 AI 항목을 선택해 주세요.");
         return;
       }
-      if (!appState.profile.goal) {
+      if (getGoalSelections(appState.profile.goal).length === 0) {
         showToast("4번 활용하고 싶은 분야를 선택해 주세요.");
         return;
       }
@@ -1762,7 +1802,9 @@
         "가게 경영관리": 4,
         "업무 시간 줄이기": 5
       };
-      const preferredDomainId = goalToDomainId[profile.goal] || 3;
+      const preferredDomainId = getGoalSelections(profile.goal)
+        .map(goal => goalToDomainId[goal])
+        .find(Boolean) || 3;
 
       let worstDomain = domainScores[0];
       domainScores.forEach(d => {
@@ -1797,7 +1839,7 @@
     function generateTailoredPrescription(result) {
       const { profile, worstDomain, bestDomain, totalScore, needsSafetyWarning, q5Score, q10Score } = result;
       const industry = profile.industry || "소상공인";
-      const goal = profile.goal || "매출 향상";
+      const goal = getGoalSelections(profile.goal).join(", ") || "매출 향상";
 
       // Industry context variables
       const industryExamples = {
@@ -2094,7 +2136,7 @@
       // 1. Hero Card
       const aiUsedLabel = profile.usedAi && profile.usedAi.length > 0 ? profile.usedAi.join(", ") : "미선택";
       document.getElementById("res-meta-info").textContent =
-        `${profile.diagType || "일반 진단"} · ${profile.industry} · ${profile.age} · 희망분야: ${profile.goal}`;
+        `${profile.diagType || "일반 진단"} · ${profile.industry} · ${profile.age} · 희망분야: ${getGoalLabel(profile.goal)}`;
 
       const badgeBox = document.getElementById("res-badge-box");
       badgeBox.textContent = level.badge;
@@ -2174,7 +2216,7 @@
 
       // 9 & 10. Prescription Tasks
       document.getElementById("res-prescription-intro").textContent =
-        `${profile.industry} 사장님의 '${worstDomain.shortName}' 역량 향상과 '${profile.goal}' 목표 달성을 위한 3가지 핵심 처방입니다.`;
+        `${profile.industry} 사장님의 '${worstDomain.shortName}' 역량 향상과 '${getGoalLabel(profile.goal)}' 목표 달성을 위한 3가지 핵심 처방입니다.`;
 
       const tasksContainer = document.getElementById("res-tasks-container");
       tasksContainer.innerHTML = "";
@@ -2439,7 +2481,7 @@
                 ${rec.level.badge} ${rec.totalScore}점 · ${rec.level.title}
               </div>
               <div class="text-sm text-slate-600 mt-1">
-                업종: ${rec.profile.industry} | 희망분야: ${rec.profile.goal}
+                업종: ${rec.profile.industry} | 희망분야: ${getGoalLabel(rec.profile.goal)}
               </div>
             </div>
             <div class="flex items-center gap-2">
@@ -2592,7 +2634,7 @@
 
       return `[스마트한 사장님! AI 역량 자가진단 결과]
 ■ 진단일시: ${formatKoreanDate(result.createdAt)}
-■ 업종 / 희망분야: ${result.profile.industry} / ${result.profile.goal}
+■ 업종 / 희망분야: ${result.profile.industry} / ${getGoalLabel(result.profile.goal)}
 ■ 종합 점수: ${result.totalScore}점 / 100점 (${result.level.level} ${result.level.title})
 
 [5대 영역별 점수]
